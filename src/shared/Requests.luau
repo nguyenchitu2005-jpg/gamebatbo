@@ -1,0 +1,95 @@
+--!strict
+-- What a client may ask the server, and the checks every request passes before it is handled.
+-- Each unit adds its own rows to `rules`.
+
+local Types = require("./Types")
+
+export type FieldType = "string" | "number" | "boolean"
+export type Rule = { fields: { [string]: FieldType }, perSecond: number }
+
+-- The times of the latest requests of one player, oldest first, at most as many as the limit.
+export type Limiter = { shared: { number }, byName: { [string]: { number } } }
+
+local SHARED_PER_SECOND = 30
+local WINDOW_SECONDS = 1
+local MAX_TEXT_LENGTH = 100
+
+local Requests = {}
+
+Requests.rules = {
+	["profile.get"] = { fields = {}, perSecond = 2 },
+	["profile.retry"] = { fields = {}, perSecond = 1 },
+	["test.add"] = { fields = {}, perSecond = 5 }, -- temporary, removed by U2
+} :: { [string]: Rule }
+
+-- One per player.
+function Requests.newLimiter(): Limiter
+	return { shared = {}, byName = {} }
+end
+
+-- Counts this request, rejected ones included, and tells whether it is over the limit.
+local function isTooFast(times: { number }, perSecond: number, now: number): boolean
+	local tooFast = #times >= perSecond and now - times[1] < WINDOW_SECONDS
+	table.insert(times, now)
+	if #times > perSecond then
+		table.remove(times, 1)
+	end
+	return tooFast
+end
+
+local function isValid(value: unknown, fieldType: FieldType): boolean
+	if type(value) ~= fieldType then
+		return false
+	end
+	if type(value) == "number" then
+		return value - value == 0 -- false for infinity and NaN
+	elseif type(value) == "string" then
+		local length = utf8.len(value) -- nil when the bytes are not valid text
+		return length ~= nil and length <= MAX_TEXT_LENGTH
+	end
+	return true
+end
+
+-- True when `payload` has every field, of the right type, and nothing else.
+function Requests.matchesFields(fields: { [string]: FieldType }, payload: unknown): boolean
+	if payload == nil then
+		return next(fields) == nil
+	end
+	if type(payload) ~= "table" then
+		return false
+	end
+	for key in payload :: { [unknown]: unknown } do
+		if fields[key :: any] == nil then
+			return false
+		end
+	end
+	for name, fieldType in fields do
+		if not isValid((payload :: any)[name], fieldType) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Returns why the request must be refused, or nil when it may be handled. The order matters: the
+-- shared limit comes first, so a flood of unknown or broken requests is stopped as well.
+function Requests.reject(limiter: Limiter, name: unknown, payload: unknown, now: number): Types.Reason?
+	if isTooFast(limiter.shared, SHARED_PER_SECOND, now) then
+		return "tooFast"
+	end
+	local rule = if type(name) == "string" then Requests.rules[name] else nil
+	if type(name) ~= "string" or not rule then
+		return "badRequest"
+	end
+	local times = limiter.byName[name]
+	if not times then
+		times = {}
+		limiter.byName[name] = times
+	end
+	if isTooFast(times, rule.perSecond, now) then
+		return "tooFast"
+	end
+	return if Requests.matchesFields(rule.fields, payload) then nil else "badRequest"
+end
+
+return Requests

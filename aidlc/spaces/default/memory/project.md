@@ -61,11 +61,29 @@
 <!-- Format: - NEVER [behavior] (affirmed [date]) -->
 <!-- Example: - NEVER throw exceptions across service layer boundaries (affirmed 2026-05-17) -->
 
+- NEVER cho cược bọ hoặc bất kỳ vật phẩm vĩnh viễn nào trong trận đấu giữa người chơi; thắng và thua chỉ khác nhau ở lượng xu và kinh nghiệm. (affirmed 2026-12-19)
+
 ## Mandated
 
 <!-- Populated by practices-discovery affirmation gate. -->
 <!-- Format: - ALWAYS [behavior] (affirmed [date]) -->
 <!-- Example: - ALWAYS use Result<T,E> for fallible operations in service layer (affirmed 2026-05-17) -->
+
+- ALWAYS để server quyết định bọ nào xuất hiện, bắt trúng hay không, kết quả trận, xu và giao dịch; máy người chơi chỉ gửi ý định, còn server kiểm tra khoảng cách, tốc độ gửi, quyền sở hữu và tự tính vị trí thanh canh giờ. (affirmed 2026-12-19)
+
+- ALWAYS lưu dữ liệu người chơi bằng ProfileStore. (affirmed 2026-12-19)
+
+- ALWAYS ghi hoá đơn Robux vào hồ sơ người chơi trước khi xác nhận, để một hoá đơn xử lý hai lần chỉ cộng một lần. (affirmed 2026-12-19)
+
+- ALWAYS hiện bảng tỉ lệ của Mật may mắn trước khi mua và khi đang dùng. (affirmed 2026-12-19)
+
+- ALWAYS ẩn Mật may mắn nếu `ArePaidRandomItemsRestricted` là true hoặc không kiểm tra được. (affirmed 2026-12-19)
+
+- ALWAYS commit một lần và lưu lại file `.rbxl` khi một phần việc được duyệt. (affirmed 2026-12-19)
+
+- ALWAYS để chủ dự án duyệt từng mô hình bọ một; con đầu tiên phải được duyệt rồi mới làm các loài còn lại. (affirmed 2026-12-19)
+
+- ALWAYS dùng hình tạm cho phần bắt bọ và phần đấu bọ; chỉ làm đẹp sau khi chủ dự án chơi thử và thấy vui. (affirmed 2026-12-19)
 
 ## Corrections
 

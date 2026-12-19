@@ -1,0 +1,333 @@
+--!strict
+-- The only door to a player's saved profile: loading, changing, saving and closing it.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Gateway = require("./Gateway")
+local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
+local ProfileStore = require("./vendor/ProfileStore")
+local Session = require("./Session")
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local Telemetry = require("./Telemetry")
+local Types = require(ReplicatedStorage.Shared.Types)
+local frozenCopy = require(ReplicatedStorage.Shared.FrozenCopy)
+
+type Entry = {
+	player: Player,
+	session: Session.Session,
+	profile: any, -- ProfileStore's profile object, nil until loaded
+	hasLeft: boolean,
+}
+
+local LOAD_TIMEOUT_SECONDS = 30
+local RELEASE_WAIT_SECONDS = 10
+local SAVE_TIMEOUT_SECONDS = 30
+local SAVE_RETRY_SECONDS = 2
+local POLL_SECONDS = 0.1
+
+-- The library saves each profile about once per period, but a round gets longer when players leave
+-- during it. Half of the allowed 5 minutes keeps every gap within it (BR1.4).
+ProfileStore.SetConstant("AUTO_SAVE_PERIOD", 150)
+
+-- Without API access (an unpublished place in Studio) the library keeps profiles in memory only.
+local store = ProfileStore.New("PlayerProfiles", ProfileRules.newProfile() :: any)
+
+local entries: { [Player]: Entry } = {}
+local openSessions: { [string]: Session.Session } = {} -- by profile key, until the last save is done
+local runningLoads: { [string]: Session.Session } = {} -- by profile key, cancelled loads included
+local readyCallbacks: { (player: Player) -> () } = {}
+local leavingCallbacks: { (player: Player) -> () } = {}
+
+local PlayerData = {}
+
+local function profileKey(player: Player): string
+	return tostring(player.UserId)
+end
+
+local function runReadyCallbacks(player: Player)
+	for _, callback in readyCallbacks do
+		task.spawn(function()
+			local ok, message = pcall(callback, player)
+			if not ok then
+				Telemetry.report("callbackFailed", "PlayerData.onReady", tostring(message))
+			end
+		end)
+	end
+end
+
+local function runLeavingCallbacks(player: Player)
+	for _, callback in leavingCallbacks do
+		local thread = task.spawn(function()
+			local ok, message = pcall(callback, player)
+			if not ok then
+				Telemetry.report("callbackFailed", "PlayerData.onLeaving", tostring(message))
+			end
+		end)
+		if coroutine.status(thread) ~= "dead" then
+			Telemetry.report("callbackWaited", "PlayerData.onLeaving", "a callback waited; its later changes are lost")
+		end
+	end
+end
+
+local function queueSend(entry: Entry)
+	local session = entry.session
+	local delay = Session.queueSend(session, os.clock())
+	if not delay then
+		return
+	end
+	task.delay(delay, function()
+		Session.sent(session, os.clock())
+		if session.state == "ready" then
+			Gateway.notify(entry.player, "profile.changed", ProfileRules.toClient(entry.profile.Data))
+		end
+	end)
+end
+
+local function closeSession(entry: Entry, hasLastSave: boolean)
+	if Session.startLeaving(entry.session, hasLastSave) then
+		runLeavingCallbacks(entry.player)
+		Session.finishLeaving(entry.session)
+	end
+end
+
+-- Follows the library's signals for a profile this server just took. All of them fire synchronously.
+local function watchProfile(entry: Entry, key: string)
+	local session, profile = entry.session, entry.profile
+	openSessions[key] = session
+
+	local function forget()
+		if openSessions[key] == session then
+			openSessions[key] = nil
+		end
+	end
+
+	profile.OnSave:Connect(function()
+		session.savesStarted += 1
+	end)
+	profile.OnAfterSave:Connect(function()
+		-- The library fires this too when another server holds the lock and nothing was written, but
+		-- only after making the profile inactive.
+		if profile:IsActive() then
+			session.savesSucceeded += 1
+		else
+			Session.saveFailed(session)
+		end
+		if session.state == "closed" and Session.savesInFlight(session) <= 0 then
+			forget()
+		end
+	end)
+	-- Fires before the final save copies the profile, whatever ends the session: the player left, the
+	-- server is closing, or another server asked for the profile.
+	profile.OnLastSave:Connect(function(reason: string)
+		closeSession(entry, true)
+		if reason == "External" then
+			forget()
+		end
+	end)
+	profile.OnSessionEnd:Connect(function()
+		if session.state ~= "closed" then
+			-- Another server took the lock without asking, so there is no last save.
+			closeSession(entry, false)
+			forget()
+		end
+		if not entry.hasLeft and not ProfileStore.IsClosing then
+			Telemetry.report("sessionLost", "PlayerData", "another server opened the profile")
+			entry.player:Kick(Strings.textIn(Strings.languageOf(entry.player.LocaleId), "data.sessionLost"))
+		end
+	end)
+end
+
+-- In Studio, set the attribute SimulateLoadFailure on Workspace (server side) to see screen M16.
+local function isLoadFailureSimulated(): boolean
+	return RunService:IsStudio() and workspace:GetAttribute("SimulateLoadFailure") == true
+end
+
+local function load(entry: Entry)
+	local player, session = entry.player, entry.session
+	local attempt = session.attempt
+	local key = profileKey(player)
+
+	local function isCancelled(): boolean
+		return not Session.isCurrentLoad(session, attempt)
+	end
+	local function reportFailure(detail: string)
+		Telemetry.report("loadFailed", "PlayerData", detail)
+		Gateway.notify(player, "profile.failed")
+	end
+
+	task.delay(LOAD_TIMEOUT_SECONDS, function()
+		if Session.failLoad(session, attempt) then
+			reportFailure(`no profile after {LOAD_TIMEOUT_SECONDS} seconds`)
+		end
+	end)
+
+	-- After a quick rejoin the last visit may still be saving or loading here. Loading now could read old
+	-- data, or be refused by the library, which allows one load per key.
+	local releaseDeadline = os.clock() + RELEASE_WAIT_SECONDS
+	while (openSessions[key] or runningLoads[key]) and os.clock() < releaseDeadline and not isCancelled() do
+		task.wait(POLL_SECONDS)
+	end
+
+	runningLoads[key] = session
+	local ok, result = pcall(function(): any
+		if isLoadFailureSimulated() then
+			error("simulated load failure")
+		end
+		return (store :: any):StartSessionAsync(key, { Cancel = isCancelled })
+	end)
+	if runningLoads[key] == session then
+		runningLoads[key] = nil
+	end
+	local profile = if ok then result else nil
+	local outcome = Session.loadReturned(session, attempt, profile ~= nil)
+
+	if outcome == "failed" then
+		reportFailure(if ok then "ProfileStore returned no profile" else tostring(result))
+	elseif outcome == "ignore" then
+		if not ok then
+			Telemetry.report("loadFailed", "PlayerData", tostring(result))
+		elseif profile then
+			profile:EndSession()
+		end
+	else
+		entry.profile = profile
+		profile:AddUserId(player.UserId) -- lets Roblox match the data to a player's deletion request
+		ProfileRules.upgrade(profile.Data)
+		watchProfile(entry, key)
+		runReadyCallbacks(player)
+		queueSend(entry)
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	if entries[player] then
+		return
+	end
+	local entry: Entry = { player = player, session = Session.new(), profile = nil, hasLeft = false }
+	entries[player] = entry
+	load(entry)
+end
+
+local function onPlayerRemoving(player: Player)
+	local entry = entries[player]
+	if not entry then
+		return
+	end
+	entry.hasLeft = true
+	if entry.profile then
+		entry.profile:EndSession() -- OnLastSave above runs the leaving callbacks before this returns
+	end
+	closeSession(entry, false) -- cancels a load that is still running
+	entries[player] = nil
+end
+
+function PlayerData.isReady(player: Player): boolean
+	local entry = entries[player]
+	return entry ~= nil and entry.session.state == "ready"
+end
+
+-- A frozen copy of the profile, or nil when it is not loaded.
+function PlayerData.read(player: Player): Types.Profile?
+	local entry = entries[player]
+	if not entry or not Session.canEdit(entry.session) then
+		return nil
+	end
+	return frozenCopy(entry.profile.Data)
+end
+
+-- Runs `change`, which must call one ProfileRules function and must not wait.
+function PlayerData.update<T>(player: Player, change: (profile: Types.Profile) -> Types.Result<T>): Types.Result<T>
+	local entry = entries[player]
+	if not entry or not Session.canEdit(entry.session) then
+		return { ok = false, reason = "notReady" }
+	end
+	local result = change(entry.profile.Data)
+	if result.ok then
+		queueSend(entry)
+	end
+	return result
+end
+
+-- Like `update`, then waits until the change is in the saved copy. On `saveFailed` the change stays in
+-- the open profile and a later save may still store it, so callers must cope with repeating it.
+function PlayerData.updateAndSave<T>(player: Player, change: (profile: Types.Profile) -> Types.Result<T>): Types.Result<T>
+	local result = PlayerData.update(player, change)
+	if not result.ok then
+		return result
+	end
+
+	local entry = entries[player]
+	local session = entry.session
+	local needed = Session.successesNeeded(session)
+	local deadline = os.clock() + SAVE_TIMEOUT_SECONDS
+	local nextSaveAt = os.clock()
+	local hasRequestedSave = false
+	while session.savesSucceeded < needed do
+		local now = os.clock()
+		if session.state ~= "ready" or now >= deadline then
+			Telemetry.report("saveFailed", "PlayerData.updateAndSave", "the change was not confirmed as saved")
+			return { ok = false, reason = "saveFailed" }
+		end
+		-- Save again only after the last one is over: it failed, or it may have missed the change.
+		if not hasRequestedSave or (now >= nextSaveAt and Session.savesInFlight(session) <= 0) then
+			hasRequestedSave = true
+			nextSaveAt = now + SAVE_RETRY_SECONDS
+			entry.profile:Save()
+		end
+		task.wait(POLL_SECONDS)
+	end
+	return result
+end
+
+-- Runs when a profile becomes ready. May wait. Register before `start`.
+function PlayerData.onReady(callback: (player: Player) -> ())
+	table.insert(readyCallbacks, callback)
+end
+
+-- Runs when a player with a ready profile leaves, before the final save. Can still use `read` and
+-- `update`, but must not wait. Register before `start`.
+function PlayerData.onLeaving(callback: (player: Player) -> ())
+	table.insert(leavingCallbacks, callback)
+end
+
+-- Handles `profile.get`.
+function PlayerData.clientProfile(player: Player): Types.Result<Types.ClientProfile>
+	if not PlayerData.isReady(player) then
+		return { ok = false, reason = "notReady" }
+	end
+	return { ok = true, value = ProfileRules.toClient(entries[player].profile.Data) }
+end
+
+-- Handles `profile.retry`.
+function PlayerData.retryLoad(player: Player): Types.Result<nil>
+	local entry = entries[player]
+	if not entry or not Session.retry(entry.session) then
+		return { ok = false, reason = "busy" }
+	end
+	task.spawn(load, entry)
+	return { ok = true, value = nil }
+end
+
+function PlayerData.start()
+	ProfileStore.OnError:Connect(function(message, _, key)
+		local session = openSessions[key]
+		if session then
+			Session.saveFailed(session)
+		end
+		Telemetry.report("dataStoreError", "ProfileStore", message)
+	end)
+	ProfileStore.OnOverwrite:Connect(function()
+		Telemetry.report("dataStoreError", "ProfileStore", "a stored value was not a profile and was replaced")
+	end)
+
+	-- No BindToClose here: the library's own one ends every session and waits for the saves.
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+end
+
+return PlayerData

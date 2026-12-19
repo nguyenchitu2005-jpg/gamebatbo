@@ -1,0 +1,37 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-foundation",
+  "version": 1,
+  "writes": [
+    {
+      "path": "default.project.json"
+    },
+    {
+      "path": "stylua.toml"
+    },
+    {
+      "path": ".styluaignore"
+    },
+    {
+      "path": "selene.toml"
+    },
+    {
+      "path": "rokit.toml"
+    },
+    {
+      "path": ".gitattributes"
+    },
+    {
+      "path": "place/gamebatbo.rbxl"
+    },
+    {
+      "path": "src/"
+    },
+    {
+      "path": "tests/"
+    },
+    {
+      "path": "tools/"
+    }
+  ]
+}

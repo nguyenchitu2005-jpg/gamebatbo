@@ -1,0 +1,23 @@
+## Review
+
+**Verdict:** READY
+**Reviewer:** aidlc-product-lead-agent
+**Date:** 2026-12-19T04:37:01Z
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Major | aidlc/spaces/default/intents/261219-beetle-catch-game/inception/requirements-analysis/requirements.md > FR2.7, FR3.2, FR4.4, FR5.3 | Chưa nói một con bọ đang nằm ở đâu và chiếm chỗ nào. FR3.2 ngầm hiểu bọ trên kệ không còn chiếm chỗ túi ("cất bọ khi túi đầy bị chặn"). FR2.7 thì kiểm tra "29/30 bắt được, 30/30 bị chặn" mà không nói bọ trên kệ có tính vào 30 hay không. FR5.3 không nói bọ trên kệ có được chọn đi đấu không. FR4.4 lại coi "đang trên kệ" và "đang đấu" là hai trạng thái riêng. Mô hình dữ liệu ở FR1.1 và các phép thử sức chứa sẽ phụ thuộc vào điều này. | Thêm một yêu cầu hoặc giả định nêu rõ: bọ trên kệ có chiếm chỗ túi không, tổng bọ tối đa là bao nhiêu, bọ trên kệ có được chọn đi đấu không. Sửa lại tiêu chí "Đạt khi" của FR2.7 và FR3.2 cho khớp. | New |
+| R-02 | Major | aidlc/spaces/default/intents/261219-beetle-catch-game/inception/requirements-analysis/requirements.md > FR4.5, FR8.8, Open questions (Vợt mua bằng xu) | FR4.5 cho mua vợt bằng xu, nhưng không có yêu cầu nào nêu vợt xu làm gì, có mấy loại, trang bị thế nào. Mục Open questions chỉ đề xuất "làm vùng trúng rộng hơn một chút" mà chưa chốt. Nếu đề xuất này được chọn thì FR2.5 ("vùng trúng giảm dần qua 5 bậc") cần thêm cách kiểm tra khi có vợt, và phải tách rõ với FR8.8 ("vợt đẹp không đổi vùng trúng"). Hiện phần "mua vợt" của FR4.5 không có tiêu chí kiểm tra. | Chốt tác dụng của vợt xu, hoặc cho ra khỏi bản đầu. Nếu giữ thì thêm một FR riêng cho vợt (loại, trang bị, tác dụng) với tiêu chí kiểm tra, và nói rõ vợt không đổi tỉ lệ bậc. | New |
+| R-03 | Minor | aidlc/spaces/default/intents/261219-beetle-catch-game/inception/requirements-analysis/requirements.md > NFR2 | "12 người cùng server, đủ 12 nhà có bọ trên kệ, vẫn đạt NFR1" chưa nói cách thực hiện. NFR1 đo trên một điện thoại của chủ dự án, còn 12 người thật thì một người làm một mình khó dựng được. | Ghi rõ cách kiểm tra (ví dụ máy khác hoặc người chơi giả do server tạo) và đo ở máy nào. | New |
+| R-04 | Minor | aidlc/spaces/default/intents/261219-beetle-catch-game/inception/requirements-analysis/requirements.md > FR7.2, A5 | Giới hạn 3 trận mỗi giờ phải nhớ theo từng cặp và qua nhiều server ("kể cả khi hai người đã đổi server"), tức cần một nơi lưu dùng chung giữa các server. NFR6 và NFR7 không nói tới nơi lưu này, và cũng không nói khi nơi lưu lỗi thì thưởng được cho hay chặn. | Thêm một dòng nêu nơi lưu bộ đếm cặp và cách xử lý khi nó không đọc được (tính an toàn: không thưởng, vẫn cho đấu). | New |
+| R-05 | Minor | aidlc/spaces/default/intents/261219-beetle-catch-game/inception/requirements-analysis/requirements.md > FR4.2, FR8.7, FR8.10, FR6.5 | Còn vài tình huống giáp ranh chưa nói: bọ đang đấu có được cho ăn không (cấp đổi giữa trận, trong khi FR6.5 đã cố định cấp); lời mời đấu được nhận khi đang có hộp mua Robux mở; người đang nhận lời mời đấu mà túi chỉ còn bọ đang trên kệ. | Với mỗi tình huống, ghi một dòng: là yêu cầu, là giả định có lý do, hay ngoài phạm vi. Gợi ý: cho ăn bị khoá trong trận, đóng hộp mua khi vào trận. | New |
+| R-06 | Minor | aidlc/spaces/default/intents/261219-beetle-catch-game/inception/requirements-analysis/requirements.md > NFR9, team-practices.md | NFR9 ghi mức 80% số dòng như đã chắc chắn, trong khi team-practices.md cho phép chỉ giữ mức này nếu đo được, và nếu không đo được thì hỏi lại chủ dự án. | Sửa lại câu để khớp: "80% nếu công cụ đo được ở phần việc 1; nếu không thì hỏi lại". | New |
+| R-07 | Minor | aidlc/spaces/default/intents/261219-beetle-catch-game/inception/requirements-analysis/requirements.md > Open questions, FR4.3, FR6.6 | Nhiều tiêu chí (cấp tối đa, giới hạn 10% tổng chỉ số, D) dựa vào con số chưa có. Việc hoãn sang bước thiết kế chi tiết là hợp lý, nhưng tài liệu chưa nói con số phải chốt trước phần việc nào. | Ghi rõ: các con số này phải có giá trị khởi điểm trước khi viết kiểm thử Lune ở phần việc 2 (Spawn) và phần việc 4 (Battle). | New |
+
+### Summary
+
+Yêu cầu đầy đủ so với thiết kế đã chốt và phạm vi đã duyệt: mọi luật trong `docs/y-tuong-game.md` đều có FR, hầu hết có tiêu chí kiểm tra được, các giả định có lý do, và danh sách ID trong traceability.json khớp với tài liệu (FR1 đến FR11, NFR1 đến NFR10). Có hai điểm nên xử lý trước khi duyệt: vị trí và sức chứa của bọ trên kệ so với túi, và tác dụng của vợt mua bằng xu. Cả hai đều có cách xử lý rõ ràng nên không chặn việc bắt đầu thiết kế, vì vậy kết luận là READY.

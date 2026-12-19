@@ -1,0 +1,142 @@
+--!strict
+
+local Check = require("./Check")
+local Requests = require("../src/shared/Requests")
+
+local SAMPLE_FIELDS: { [string]: Requests.FieldType } = {
+	beetleId = "string",
+	shelf = "number",
+	accept = "boolean",
+}
+
+local function samplePayload(): any
+	return { beetleId = "7", shelf = 2, accept = true }
+end
+
+-- How many of `count` requests sent at `now` get through.
+local function countAdmitted(limiter: Requests.Limiter, name: any, count: number, now: number): number
+	local admitted = 0
+	for _ = 1, count do
+		if Requests.reject(limiter, name, nil, now) == nil then
+			admitted += 1
+		end
+	end
+	return admitted
+end
+
+return {
+	["the U1 requests carry no content and have the agreed limits"] = function()
+		Check.equal(Requests.rules["profile.get"], { fields = {}, perSecond = 2 })
+		Check.equal(Requests.rules["profile.retry"], { fields = {}, perSecond = 1 })
+		Check.equal(Requests.rules["test.add"], { fields = {}, perSecond = 5 })
+	end,
+
+	["BR3.1 a registered request without content passes"] = function()
+		Check.equal(Requests.reject(Requests.newLimiter(), "profile.get", nil, 0), nil)
+		Check.equal(Requests.reject(Requests.newLimiter(), "profile.get", {}, 0), nil)
+	end,
+
+	["BR3.1 unknown names are rejected"] = function()
+		for _, name in { "coins.give", "", 5, {}, false } :: { any } do
+			Check.equal(Requests.reject(Requests.newLimiter(), name, nil, 0), "badRequest")
+		end
+		Check.equal(Requests.reject(Requests.newLimiter(), nil, nil, 0), "badRequest")
+	end,
+
+	["BR3.1 BR3.3 extra content is rejected, a sender id included"] = function()
+		for _, payload in { { userId = 1 }, { 1 }, "text", 5, true } :: { any } do
+			Check.equal(Requests.reject(Requests.newLimiter(), "test.add", payload, 0), "badRequest")
+		end
+	end,
+
+	["BR3.1 content must match the fields exactly"] = function()
+		assert(Requests.matchesFields(SAMPLE_FIELDS, samplePayload()), "the sample must be valid")
+		assert(not Requests.matchesFields(SAMPLE_FIELDS, nil), "no content")
+
+		local changes: { [string]: (payload: any) -> () } = {
+			missing = function(payload)
+				payload.shelf = nil
+			end,
+			extra = function(payload)
+				payload.userId = 1
+			end,
+			wrongType = function(payload)
+				payload.shelf = "2"
+			end,
+			table = function(payload)
+				payload.beetleId = {}
+			end,
+			infinite = function(payload)
+				payload.shelf = math.huge
+			end,
+			negativeInfinite = function(payload)
+				payload.shelf = -math.huge
+			end,
+			notANumber = function(payload)
+				payload.shelf = 0 / 0
+			end,
+			brokenText = function(payload)
+				payload.beetleId = "\xff"
+			end,
+		}
+		for name, change in changes do
+			local payload = samplePayload()
+			change(payload)
+			assert(not Requests.matchesFields(SAMPLE_FIELDS, payload), `{name} must be rejected`)
+		end
+	end,
+
+	["BR3.1 text may have 100 characters, counted as characters"] = function()
+		local payload = samplePayload()
+		payload.beetleId = string.rep("ệ", 100)
+		assert(Requests.matchesFields(SAMPLE_FIELDS, payload), "100 characters must pass")
+		payload.beetleId = string.rep("ệ", 101)
+		assert(not Requests.matchesFields(SAMPLE_FIELDS, payload), "101 characters must be rejected")
+	end,
+
+	["BR3.2 100 requests in a second add at most 5"] = function()
+		local limiter = Requests.newLimiter()
+		local admitted = 0
+		for index = 0, 99 do
+			admitted += countAdmitted(limiter, "test.add", 1, index / 100)
+		end
+		Check.equal(admitted, 5)
+		Check.equal(Requests.reject(limiter, "test.add", nil, 0.995), "tooFast")
+	end,
+
+	["BR3.2 the limit frees up after one quiet second"] = function()
+		local limiter = Requests.newLimiter()
+		Check.equal(countAdmitted(limiter, "test.add", 5, 10), 5)
+		Check.equal(countAdmitted(limiter, "test.add", 1, 10.99), 0)
+		Check.equal(countAdmitted(limiter, "test.add", 4, 11), 4)
+	end,
+
+	["BR3.2 each request type has its own count"] = function()
+		local limiter = Requests.newLimiter()
+		Check.equal(countAdmitted(limiter, "test.add", 10, 0), 5)
+		Check.equal(countAdmitted(limiter, "profile.get", 10, 0), 2)
+	end,
+
+	["BR3.2 the shared limit comes before the name, so junk is stopped too"] = function()
+		local limiter = Requests.newLimiter()
+		for _ = 1, 30 do
+			Check.equal(Requests.reject(limiter, "junk", nil, 0), "badRequest")
+		end
+		Check.equal(Requests.reject(limiter, "junk", nil, 0), "tooFast")
+		Check.equal(Requests.reject(limiter, "profile.get", nil, 0.5), "tooFast")
+	end,
+
+	["BR3.2 badly formed requests use up the request's own limit"] = function()
+		local limiter = Requests.newLimiter()
+		for _ = 1, 5 do
+			Check.equal(Requests.reject(limiter, "test.add", { amount = 1000 }, 0), "badRequest")
+		end
+		Check.equal(Requests.reject(limiter, "test.add", nil, 0), "tooFast")
+	end,
+
+	["BR3.2 one player's flood does not touch another player"] = function()
+		local flooder, other = Requests.newLimiter(), Requests.newLimiter()
+		countAdmitted(flooder, "test.add", 1000, 0)
+		Check.equal(Requests.reject(other, "test.add", nil, 0), nil)
+	end,
+}

@@ -1,0 +1,1 @@
+lune run tests && lune run tools/coverage && stylua --check src tests tools && selene src tests tools && rojo sourcemap default.project.json
