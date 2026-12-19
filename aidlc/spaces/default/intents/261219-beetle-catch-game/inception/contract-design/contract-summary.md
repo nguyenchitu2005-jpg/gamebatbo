@@ -136,7 +136,7 @@ Các hàm của ProfileRules, hàm nào cũng nhận hồ sơ trước tiên:
 |---|---|---|
 | `newProfile()`, `upgrade(raw)`, `toClient()` | U1 | Không từ chối |
 | `addCoins(amount)`, `spendCoins(amount)` | U1 | `badRequest` (không phải số nguyên dương), `notEnoughCoins` |
-| `addBeetle(speciesId)` trả về `beetleId` | U2 | `bagFull` |
+| `addBeetle(speciesId)` trả về `beetleId` | U2 | `notFound` (loài không có), `bagFull` |
 | `placeBeetle(beetleId, shelf)` | U3 | `notFound`, `noSuchShelf`, `busy` |
 | `storeBeetle(beetleId)` | U3 | `notFound`, `bagFull`, `busy` |
 | `feed(beetleId, foodId)` | U3 | `notFound`, `notEnoughCoins`, `maxLevel`, `busy` |
@@ -236,7 +236,7 @@ export type DuelEnd = {
 | `profile.failed` | không có | Người đó | U1 |
 | `wild.added` | `wildId`, `speciesId`, `position` | Chủ của bọ | U2 |
 | `wild.alert` | `wildId`, `level` từ 0 tới 1; tối đa 10 lần mỗi giây, mất một lần không sao | Chủ của bọ | U2 |
-| `wild.bar` | `wildId`, `startedAt` | Chủ của bọ | U2 |
+| `wild.bar` | `wildId`, `startedAt` (trống khi thanh dừng) | Chủ của bọ | U2 |
 | `wild.removed` | `wildId`, `cause` là `caught`, `fast`, `near`, `misses` hoặc `timeout` | Chủ của bọ | U2 |
 | `home.assigned` | `homeNumber` | Chủ nhà | U3 |
 | `duel.invited` | `inviteId`, `fromUserId`, `expiresAt`, `rewardsLeft` | Người được mời | U4 |
@@ -266,7 +266,7 @@ export type Tier = {
 }
 export type Species = {
 	id: string, nameKey: string, tierId: string, modelName: string,
-	stats: { health: number, attack: number }, -- U4 điền giá trị
+	stats: { health: number, attack: number }, -- U2 đặt một mức tạm chung, U4 thay bằng giá trị thật
 }
 export type Racket = { id: string, nameKey: string, coinPrice: number?, hitZoneBonus: number }
 export type Food = { id: string, nameKey: string, coinPrice: number, xp: number }
@@ -285,11 +285,13 @@ U1 tạo file này với các con số mà hồ sơ cần (sức chứa, vợt g
 ## C5: Spawn
 
 ```lua
+weights: (hasLuck: boolean) -> { [string]: number } -- trọng số theo tierId, dùng chung cho hai hàm dưới
 oddsTable: (hasLuck: boolean) -> { { tierId: string, percent: number } } -- theo tierOrder, tổng là 100
 rollSpecies: (hasLuck: boolean, random: () -> number) -> string -- random trả về từ 0 tới dưới 1
 nextAlert: (level: number, speed: number, distance: number, seconds: number) -> number
 barPosition: (startedAt: number, at: number) -> number -- từ 0 tới 1
-hitZone: (tierId: string, racketId: string) -> (number, number)
+hitZone: (tierId: string, racketId: string) -> (number, number) -- vùng được vẽ
+isHit: (startedAt: number, receivedAt: number, ping: number, tierId: string, racketId: string) -> boolean -- server chấm, đã bù trễ
 ```
 
 `rollSpecies` và `oddsTable` phải tính từ cùng một hàm trọng số. Kiểm thử đổi dữ liệu rồi so hai bên (AC5.3.6).
@@ -346,6 +348,7 @@ Code tìm vật thể theo đường dẫn. Thiếu một mục thì server báo
 Workspace:
   Forest:                  # U2
     Spots: các Part, mỗi Part là một chỗ bọ có thể xuất hiện
+    Entrance: Part không chắn đường, ở cửa rừng; mũi tên chỉ tới đây
   Homes:                   # U3
     Home01 tới Home12:
       Spawn: Part, nơi người chơi đứng khi về nhà
@@ -418,7 +421,7 @@ Thứ tự bắt buộc của một hoá đơn:
 | Contract | Question | Blocks |
 |---|---|---|
 | C2 | ProfileStore có báo được lúc lưu xong để `updateAndSave` chờ không. **Dự phòng nếu không:** trả lời "chưa xử lý" cho tới khi hoá đơn có trong bản đã lưu ở lần lưu định kỳ kế tiếp; mật vẫn dùng được ngay, chỉ việc xác nhận với Roblox bị chậm vài phút | U5; trả lời ở U1 |
-| C3 | Bù bao nhiêu độ trễ mạng khi chấm `catch.swing` | U2; chốt khi thiết kế U2 |
+| C3 | Đã chốt ở U2: bù nửa độ trễ đi về, tối đa 0,2 giây, cộng 0,05 giây ở mỗi mép vùng | Không |
 | C4 | Các con số cân bằng | U2, U3, U4; mỗi phần chốt phần của mình |
 | C7 | Kiểu chữ nào đủ dấu tiếng Việt | U1 |
 | C9 | Tín hiệu "đã mua vé" mà server nhận có đáng tin không, hay phải hỏi lại Roblox trước khi cấp; và câu trả lời đó có bị trễ không | U5; thử trong game thử nghiệm |

@@ -84,4 +84,34 @@ function ProfileRules.spendCoins(profile: Types.Profile, amount: number): Types.
 	return { ok = true, value = profile.coins }
 end
 
+-- How many beetles are in the bag and how many fit. Beetles on a shelf do not count. Takes the server's
+-- profile or the client's copy.
+function ProfileRules.bagUsage(
+	profile: { beetles: { [string]: Types.Beetle }, ownedPasses: { [string]: boolean } }
+): (number, number)
+	local used = 0
+	for _, beetle in profile.beetles do
+		if beetle.shelf == nil then
+			used += 1
+		end
+	end
+	local capacity = BeetleData.bagCapacity
+	return used, if profile.ownedPasses.extraSpace then capacity.withPass else capacity.base
+end
+
+-- Puts a newly caught beetle in the bag and returns its beetleId.
+function ProfileRules.addBeetle(profile: Types.Profile, speciesId: string): Types.Result<string>
+	if not speciesId or not BeetleData.species[speciesId] then
+		return { ok = false, reason = "notFound" }
+	end
+	local used, capacity = ProfileRules.bagUsage(profile)
+	if used >= capacity then
+		return { ok = false, reason = "bagFull" }
+	end
+	local beetleId = `b{profile.nextBeetleNumber}`
+	profile.nextBeetleNumber += 1
+	profile.beetles[beetleId] = { speciesId = speciesId, level = 1, xp = 0 }
+	return { ok = true, value = beetleId }
+end
+
 return ProfileRules

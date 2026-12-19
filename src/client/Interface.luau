@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
 local Network = require("./Network")
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require("./Theme")
@@ -304,6 +305,79 @@ function Interface.bar(options: { colorName: string, textFor: (value: number, ma
 	return bar
 end
 
+-- Beetles
+
+local function newRarityTag(tierId: string, separator: string): Frame
+	local tier, colors = BeetleData.tiers[tierId], Theme.tierColors[tierId]
+	local tag = Instance.new("Frame")
+	tag.Name = "RarityTag"
+	tag.AutomaticSize = Enum.AutomaticSize.XY
+	tag.BackgroundColor3 = colors.background
+	addCorner(tag)
+	addPadding(tag, Theme.gapSmall / 2)
+	local label = Interface.label(`{Strings.text(tier.nameKey)}{separator}{string.rep("★", tier.stars)}`)
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.Size = UDim2.fromOffset(0, 0)
+	label.TextWrapped = false
+	label.TextColor3 = colors.text
+	label.Parent = tag
+	return tag
+end
+
+-- The colour, name and stars of a tier, always together.
+function Interface.rarityTag(tierId: string): Frame
+	return newRarityTag(tierId, " ")
+end
+
+-- One beetle: name, tier, stars and level. With `onPress` the whole card can be pressed.
+function Interface.beetleCard(beetleId: string, beetle: Types.Beetle, onPress: (() -> ())?): Frame
+	-- Nil for a species of a newer version. The card then shows its id, so the beetle is not hidden.
+	local species = BeetleData.species[beetle.speciesId]
+	local card = Instance.new("Frame")
+	card.Name = beetleId
+	card.Size = UDim2.fromOffset(140, 132)
+	card.BackgroundColor3 = Theme.colors.white
+	addCorner(card)
+	local outline = Instance.new("UIStroke")
+	outline.Color = Theme.colors.inkSoft
+	outline.Parent = card
+
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.Size = UDim2.fromScale(1, 1)
+	content.BackgroundTransparency = 1
+	content.Parent = card
+	addPadding(content, Theme.gapSmall)
+	addList(content, Enum.FillDirection.Vertical, Theme.gapSmall)
+
+	local name = Interface.label(if species then Strings.text(species.nameKey) else beetle.speciesId)
+	name.LayoutOrder = 1
+	name.TextWrapped = false
+	name.TextTruncate = Enum.TextTruncate.AtEnd
+	name.Parent = content
+	if species then
+		-- On two lines, as the longest tier does not fit a card on a phone.
+		local tag = newRarityTag(species.tierId, "\n")
+		tag.LayoutOrder = 2
+		tag.Parent = content
+	end
+	local level = Interface.label(Strings.text("beetle.level", { level = beetle.level }))
+	level.LayoutOrder = 3
+	level.Parent = content
+
+	if onPress then
+		local cover = Instance.new("TextButton")
+		cover.Name = "Press"
+		cover.Size = UDim2.fromScale(1, 1)
+		cover.BackgroundTransparency = 1
+		cover.Text = ""
+		cover.ZIndex = 2
+		cover.Activated:Connect(onPress)
+		cover.Parent = card
+	end
+	return card
+end
+
 -- HUD
 
 function Interface.setHudVisible(visible: boolean)
@@ -451,6 +525,11 @@ function Interface.closePanel()
 	if #panels > 0 then
 		panels[#panels].frame.Visible = true
 	end
+end
+
+-- For screens under the panels that listen to keys.
+function Interface.isPanelOpen(): boolean
+	return #panels > 0
 end
 
 UserInputService.InputBegan:Connect(function(input, isHandled)

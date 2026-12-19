@@ -56,6 +56,12 @@
 
 - **Construction Verification Command**: lune run tests && lune run tools/coverage && stylua --check src tests tools && selene src tests tools && rojo sourcemap default.project.json
 
+
+
+
+
+
+
 ## Phase Progress
 <!-- Status values: Pending, Active, Verified, Skipped -->
 
@@ -116,7 +122,9 @@
 - **Current Stage**: functional-design
 - **Next Stage**: code-generation
 - **Status**: Running
-- **Last Updated**: 2026-12-19T09:13:19Z
+- **Last Updated**: 2026-12-19T14:17:09Z
+
+- **Construction Autonomy Mode**: autonomous
 
 ## Session Resume Point
 - **Last Completed Stage**: delivery-planning

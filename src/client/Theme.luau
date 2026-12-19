@@ -18,6 +18,15 @@ Theme.colors = {
 	track = Color3.fromHex("#E0DAD0"),
 } :: { [string]: Color3 }
 
+-- Always shown together with the tier's name and stars, never alone.
+Theme.tierColors = {
+	common = { background = Color3.fromHex("#5E6B73"), text = Theme.colors.white },
+	uncommon = { background = Color3.fromHex("#2E7D32"), text = Theme.colors.white },
+	rare = { background = Color3.fromHex("#1565C0"), text = Theme.colors.white },
+	epic = { background = Color3.fromHex("#7B1FA2"), text = Theme.colors.white },
+	legendary = { background = Color3.fromHex("#FFC233"), text = Theme.colors.ink },
+} :: { [string]: { background: Color3, text: Color3 } }
+
 -- Not yet seen in Studio with Vietnamese accents; change it here if some are missing.
 Theme.font = Enum.Font.BuilderSans
 Theme.boldFont = Enum.Font.BuilderSansBold

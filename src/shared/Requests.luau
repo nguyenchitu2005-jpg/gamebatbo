@@ -19,7 +19,7 @@ local Requests = {}
 Requests.rules = {
 	["profile.get"] = { fields = {}, perSecond = 2 },
 	["profile.retry"] = { fields = {}, perSecond = 1 },
-	["test.add"] = { fields = {}, perSecond = 5 }, -- temporary, removed by U2
+	["catch.swing"] = { fields = { wildId = "string" }, perSecond = 5 },
 } :: { [string]: Rule }
 
 -- One per player.

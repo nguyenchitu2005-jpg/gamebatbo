@@ -1,0 +1,28 @@
+## Review
+
+**Verdict:** READY
+**Reviewer:** aidlc-architecture-reviewer-agent
+**Date:** 2026-12-19T12:53:45Z
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Major | aidlc/spaces/default/intents/261219-beetle-catch-game/construction/u2-forest/functional-design/rules.md > BR3.3, BR3.4; functional-spec.md > Luồng 3 "Giờ chấm" | Vùng trúng của bậc Huyền thoại rộng 9% thanh. Vạch chạy 1/1,5 giây nên mỗi lượt qua vùng chỉ kéo dài khoảng 135 ms, tức dung sai khoảng ±67 ms. Giờ chấm là giờ nhận trừ nửa độ trễ do server đo, vì `catch.swing` chỉ mang `wildId` (C3). Spec không nói đo độ trễ bằng cách nào, và không tính sai số đo (độ trễ hai chiều không đối xứng, dao động vài chục ms). Với độ trễ 200 ms, sai số đo có thể bằng cả bề rộng vùng. Spec chỉ khẳng định "bù đúng chừng đó" mà không chứng minh vùng 9% bắt được khi đó. Đây chính là câu hỏi "vùng có trúng được với trễ 200 ms không" mà unit-of-work yêu cầu chốt. | Ghi rõ cách server đo độ trễ (ví dụ `Player:GetNetworkPing`) và dùng giá trị nào. Thêm một dung sai cố định quanh vùng khi chấm (ví dụ cộng 50 đến 80 ms hai mép), hoặc đặt sàn cho độ rộng vùng. Thêm một phép tính mẫu cho bậc hẹp nhất ở độ trễ 200 ms vào spec, và thêm một ca kiểm thử Lune cho phép tính đó. | New |
+| R-02 | Major | aidlc/spaces/default/intents/261219-beetle-catch-game/construction/u2-forest/functional-design/traceability.json > AC6.3.1 đến AC6.3.3; functional-spec.md > Chơi thử | AC6.3.1 bị ghi `N/A` với đích `u6-polish`, trong khi `unit-of-work-story-map.md` giao cho U2 việc "ghi nhận đạt khi chơi thử" và `unit-of-work.md` ghi "chơi thử và ghi nhận đạt thì phần này mới đóng". Spec còn tự mâu thuẫn: nói U3 tới U5 không chờ lần chơi thử, rồi lại nói nếu cách chơi phải đổi thì "sửa U2 trước khi đi tiếp". Không có luật hay bước nào nêu ai ghi nhận "đạt", ghi ở đâu, và việc sửa U2 sau khi U3 đến U5 đã xây trên nó được xử lý thế nào. | Đổi AC6.3.1 từ `N/A` thành đích có thật: một bước chơi thử nằm trong U2, hoặc ghi rõ là hoãn có chủ ý kèm lý do và người quyết. Viết lại mục "Chơi thử" cho một nghĩa duy nhất: phần nào chờ, phần nào không, và ai sửa U2 khi kết quả chơi thử đòi đổi cách chơi. AC6.3.2 và AC6.3.3 giữ đúng đích U6. | New |
+| R-03 | Minor | aidlc/spaces/default/intents/261219-beetle-catch-game/construction/u2-forest/functional-design/rules.md > BR3.1, BR3.5, BR2.1 | Vạch là hàm xác định của `barStartedAt` và máy người chơi nhận được giờ đó, nên một script gian có thể bấm đúng lúc mọi lần. Server không thể phân biệt người bấm tay với script. Spec cũng không nói khoảng cách tính theo mặt phẳng ngang hay theo 3D, trong khi bọ nằm trên thân cây (tốc độ thì tính ngang). Giới hạn 5 yêu cầu mỗi giây và tối đa 3 lần trượt chỉ hạn chế số lần thử. | Ghi nhận trong spec rằng chống script bấm tự động là rủi ro chấp nhận được (bọ chỉ là đồ trong game một người chơi). Chọn một cách đo khoảng cách (ngang hay 3D, gốc là `HumanoidRootPart`) và dùng nhất quán cho 30, 12, 10 và 4 đơn vị. | New |
+| R-04 | Minor | aidlc/spaces/default/intents/261219-beetle-catch-game/construction/u2-forest/functional-design/rules.md > BR2.1, BR2.2, BR2.4 | Tốc độ tăng cảnh giác "tối đa 1 mỗi giây" nhưng BR2.2 nói "cộng với BR2.1" mà không nói mức trần có áp cho tổng hay không. Khi đầy do vừa nhanh vừa gần, lý do `fast` thắng `near` chỉ vì thứ tự viết. Kiểm tra bằng số "chạy tốc độ 16 thì không tới tầm 10" chỉ đúng ở tốc độ 16; ở tốc độ 12 người chơi tới tầm 10 với cảnh giác khoảng 0,7. | Nói rõ trần áp cho tổng hay từng phần, và thứ tự chọn lý do khi cả hai cùng đúng. Chỉnh câu kiểm tra bằng số cho khớp AC2.2.1, hoặc thêm ca kiểm thử cho tốc độ giữa 9 và 16. | New |
+| R-05 | Minor | aidlc/spaces/default/intents/261219-beetle-catch-game/construction/u2-forest/functional-design/rules.md > BR4.3, BR2.6 | BR4.3 nói thêm bọ và xoá bọ hoang cùng nhịp, nhưng không nói ngược lại: nếu `addBeetle` trả `bagFull` hoặc `notFound` thì bọ hoang phải còn nguyên và không tính trượt. BR2.6 dùng phím Shift trái để rón rén, trùng phím bật khoá camera mặc định của Roblox. | Thêm một câu: chỉ xoá bọ hoang khi `addBeetle` thành công. Nêu cách xử lý xung đột Shift trái với khoá camera (đổi phím, hoặc vô hiệu hoá khoá camera trong game). | New |
+| R-06 | Minor | aidlc/spaces/default/intents/261219-beetle-catch-game/construction/u2-forest/functional-design/functional-spec.md > Bổ sung vào quy ước chung | Mục này nói "C2: `addBeetle` thêm lý do `notFound`", nhưng `contract-summary.md` (C2) đã có sẵn `notFound` và `bagFull` cho `addBeetle`. Entities nói U2 đặt chỉ số `stats` chung cho mọi loài, còn C4 ghi "U4 điền giá trị". | Bỏ dòng C2 thừa. Ghi rõ trong C4 rằng giá trị U2 đặt chỉ là mức tạm cho U4 thay. | New |
+
+### Validation Tool Results
+
+| Tool | Result | Interpretation |
+|---|---|---|
+| Không có | Stage không khai báo công cụ kiểm tra | Tự kiểm tra bằng tay: 4+3+2+2+1 = 12 loài, trọng số có mật 60, 25, 20, 8, 2 chia 115 ra đúng 52,17, 21,74, 17,39, 6,96 và 1,74% (AC2.1.2); chạy tốc độ 16 làm đầy cảnh giác sau 1 giây ở khoảng cách 14 (AC2.2.1); đi chậm tốc độ 7 không tăng cảnh giác và còn khoảng đứng 4 đến 10 (AC2.2.2). Mọi `wild.*` và `catch.swing` khớp C3. Thứ tự kiểm tra swing và `bagFull` khớp C3 và contract. |
+
+### Summary
+
+Thiết kế dựng được và các con số cốt lõi khớp yêu cầu; chạy thì bọ bay, rón rén thì tới được, nhận bọ nguyên tử nên không nhân đôi, bọ riêng từng người, và giá trị trả về khớp hợp đồng. Hai điểm Major cần sửa: vùng 9% chưa được chứng minh bắt được với độ trễ 200 ms và cách đo độ trễ chưa được nêu, và ánh xạ AC6.3.1 sai chủ cùng mục "Chơi thử" tự mâu thuẫn. Hai điểm này còn trong ngưỡng READY (không quá 2 Major) nhưng nên sửa trước khi viết kiểm thử.

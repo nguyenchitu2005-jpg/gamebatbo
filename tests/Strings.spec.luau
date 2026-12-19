@@ -58,9 +58,58 @@ return {
 		end
 	end,
 
-	["every racket name has text"] = function()
-		for id, racket in BeetleData.rackets do
-			assert(Strings.entries[racket.nameKey], `{id} has no name text`)
+	["every tier, species and racket has its name from the design"] = function()
+		local names: { [string]: { vi: string, en: string } } = {
+			common = { vi = "Thường", en = "Common" },
+			uncommon = { vi = "Khá", en = "Uncommon" },
+			rare = { vi = "Hiếm", en = "Rare" },
+			epic = { vi = "Cực hiếm", en = "Epic" },
+			legendary = { vi = "Huyền thoại", en = "Legendary" },
+			ladybird = { vi = "Bọ rùa", en = "Ladybird" },
+			dung = { vi = "Bọ hung", en = "Dung Beetle" },
+			click = { vi = "Bổ củi", en = "Click Beetle" },
+			chafer = { vi = "Cánh cam", en = "Green Chafer" },
+			longhorn = { vi = "Xén tóc", en = "Longhorn Beetle" },
+			weevil = { vi = "Vòi voi", en = "Weevil" },
+			tiger = { vi = "Bọ hổ", en = "Tiger Beetle" },
+			stag = { vi = "Kẹp kìm", en = "Stag Beetle" },
+			jewel = { vi = "Bọ ngọc", en = "Jewel Beetle" },
+			rhino = { vi = "Kiến vương", en = "Rhinoceros Beetle" },
+			atlas = { vi = "Bọ Atlas", en = "Atlas Beetle" },
+			hercules = { vi = "Bọ Hercules", en = "Hercules Beetle" },
+			wood = { vi = "Vợt gỗ", en = "Wooden Net" },
+			bamboo = { vi = "Vợt tre", en = "Bamboo Net" },
+			iron = { vi = "Vợt sắt", en = "Iron Net" },
+			silver = { vi = "Vợt bạc", en = "Silver Net" },
+		}
+		for _, catalogue in { BeetleData.tiers, BeetleData.species, BeetleData.rackets } :: { any } do
+			for id, entry in catalogue do
+				assert(names[id], `{id} is not in the design`)
+				Check.equal(Strings.entries[entry.nameKey], names[id], id)
+			end
+		end
+	end,
+
+	["BR2.4 every way to lose a beetle has its own sentence"] = function()
+		local expected = {
+			["catch.success"] = { vi = "Bắt được rồi!", en = "Got it!" },
+			["catch.miss"] = { vi = "Trượt rồi!", en = "Missed!" },
+			["catch.fledFast"] = {
+				vi = "Bọ bay mất vì bạn đi quá nhanh",
+				en = "It flew away. You moved too fast",
+			},
+			["catch.fledNear"] = {
+				vi = "Bọ bay mất vì bạn lại quá gần",
+				en = "It flew away. You got too close",
+			},
+			["catch.fledMiss"] = {
+				vi = "Bọ bay mất vì bạn trượt nhiều lần",
+				en = "It flew away after too many misses",
+			},
+			["bag.full"] = { vi = "Túi đầy. Về nhà để có chỗ", en = "Bag full. Make room at home" },
+		}
+		for key, entry in expected do
+			Check.equal(Strings.entries[key], entry, key)
 		end
 	end,
 

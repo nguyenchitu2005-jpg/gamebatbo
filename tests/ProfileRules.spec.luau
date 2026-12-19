@@ -44,8 +44,25 @@ local REJECTIONS: { [string]: { { arguments: { any }, reason: string } } } = {
 		{ arguments = { math.huge }, reason = "badRequest" },
 		{ arguments = { 251 }, reason = "notEnoughCoins" },
 	},
+	addBeetle = {
+		{ arguments = { "dragon" }, reason = "notFound" },
+		{ arguments = {}, reason = "notFound" },
+	},
 }
-local NEVER_REJECTS = { newProfile = true, upgrade = true, toClient = true }
+local NEVER_REJECTS = { newProfile = true, upgrade = true, toClient = true, bagUsage = true }
+
+-- A new profile that caught `count` beetles.
+local function profileWith(count: number): any
+	local profile = ProfileRules.newProfile()
+	for _ = 1, count do
+		assert(ProfileRules.addBeetle(profile, "stag").ok, "the bag must have room")
+	end
+	return profile
+end
+
+local function usage(profile: any): { number }
+	return { ProfileRules.bagUsage(profile) }
+end
 
 return {
 	["BR2.2 a rejected operation leaves the profile unchanged"] = function()
@@ -164,6 +181,54 @@ return {
 		Check.rejects(profile, "notEnoughCoins", function(target)
 			return ProfileRules.spendCoins(target, 1)
 		end, "spending from zero")
+	end,
+
+	["BR4.2 a caught beetle starts at level 1 in the bag, under the next number"] = function()
+		local profile = fullProfile()
+		Check.equal(ProfileRules.addBeetle(profile, "hercules"), { ok = true, value = "b8" })
+		local expected = fullProfile()
+		expected.beetles.b8 = { speciesId = "hercules", level = 1, xp = 0 }
+		expected.nextBeetleNumber = 9
+		Check.equal(profile, expected)
+	end,
+
+	["BR4.2 the number of a beetle that is gone is never used again"] = function()
+		local profile = profileWith(2)
+		profile.beetles.b2 = nil
+		Check.equal(ProfileRules.addBeetle(profile, "stag"), { ok = true, value = "b3" })
+	end,
+
+	["BR4.1 the bag takes a 30th beetle but not a 31st"] = function()
+		local profile = profileWith(29)
+		Check.equal(usage(profile), { 29, 30 })
+		Check.equal(ProfileRules.addBeetle(profile, "stag"), { ok = true, value = "b30" })
+		Check.equal(usage(profile), { 30, 30 })
+		Check.rejects(profile, "bagFull", function(target)
+			return ProfileRules.addBeetle(target, "stag")
+		end, "the 31st")
+	end,
+
+	["BR4.1 a beetle on a shelf leaves room in the bag"] = function()
+		local profile = profileWith(30)
+		profile.beetles.b1.shelf = 1
+		Check.equal(usage(profile), { 29, 30 })
+		Check.equal(ProfileRules.addBeetle(profile, "stag"), { ok = true, value = "b31" })
+	end,
+
+	["BR4.1 the pass raises the bag to 80"] = function()
+		local profile = profileWith(30)
+		profile.ownedPasses.extraSpace = true
+		Check.equal(usage(profile), { 30, 80 })
+		for _ = 31, 80 do
+			assert(ProfileRules.addBeetle(profile, "stag").ok, "there must be room up to 80")
+		end
+		Check.rejects(profile, "bagFull", function(target)
+			return ProfileRules.addBeetle(target, "stag")
+		end, "the 81st")
+	end,
+
+	["BR4.1 the client counts its own copy the same way"] = function()
+		Check.equal(usage(ProfileRules.toClient(profileWith(3))), { 3, 30 })
 	end,
 
 	["BeetleData holds the capacities and cannot be changed"] = function()

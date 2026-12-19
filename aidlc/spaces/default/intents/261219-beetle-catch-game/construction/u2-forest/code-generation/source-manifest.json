@@ -1,0 +1,28 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-forest",
+  "version": 1,
+  "writes": [
+    {
+      "path": "place/gamebatbo.rbxl"
+    },
+    {
+      "path": "src/client/"
+    },
+    {
+      "path": "src/server/Forest.luau"
+    },
+    {
+      "path": "src/server/Main.server.luau"
+    },
+    {
+      "path": "src/shared/"
+    },
+    {
+      "path": "tests/"
+    },
+    {
+      "path": "tools/syncPlace.luau"
+    }
+  ]
+}
