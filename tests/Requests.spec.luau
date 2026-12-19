@@ -134,6 +134,19 @@ return {
 		Check.equal(Requests.reject(Requests.newLimiter(), "duel.answer", answer, 0), "badRequest")
 	end,
 
+	["BR1.2 shop.status carries nothing and shop.buy names one product only"] = function()
+		Check.equal(Requests.rules["shop.status"], { fields = {}, perSecond = 1 })
+		Check.equal(Requests.rules["shop.buy"], { fields = { productKey = "string" }, perSecond = 1 })
+		Check.equal(Requests.reject(Requests.newLimiter(), "shop.buy", { productKey = "luck30" }, 0), nil)
+		-- What a changed client might add: a price, a time, an id, a buyer, a claim of having paid.
+		for _, extra in { "price", "seconds", "productId", "userId", "purchased" } do
+			local payload = { productKey = "luck30", [extra] = 1 }
+			Check.equal(Requests.reject(Requests.newLimiter(), "shop.buy", payload, 0), "badRequest", extra)
+		end
+		Check.equal(Requests.reject(Requests.newLimiter(), "shop.buy", { productKey = 5 }, 0), "badRequest")
+		Check.equal(countAdmitted(Requests.newLimiter(), "shop.status", 5, 0), 1)
+	end,
+
 	["the U1 test request is gone"] = function()
 		Check.equal(Requests.reject(Requests.newLimiter(), "test.add", nil, 0), "badRequest")
 	end,

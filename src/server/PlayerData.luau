@@ -116,12 +116,16 @@ local function runTicks(entry: Entry)
 			return -- it closed while this waited
 		end
 		local now = os.clock()
-		local ok, result = pcall(ProfileRules.earnShelfCoins, entry.profile.Data, now - lastAt)
+		local hadLuck = entry.profile.Data.luckSecondsLeft > 0
+		local ok, result = pcall(function()
+			ProfileRules.useLuck(entry.profile.Data, now - lastAt)
+			return ProfileRules.earnShelfCoins(entry.profile.Data, now - lastAt)
+		end)
 		lastAt = now
 		if not ok then
 			Telemetry.report("callbackFailed", "PlayerData.tick", tostring(result))
-		elseif result > 0 then
-			queueSend(entry) -- only for a whole coin; the fraction is not shown
+		elseif result > 0 or hadLuck then
+			queueSend(entry) -- for a whole coin, or so the honey clock stays right
 		end
 	end
 end

@@ -27,6 +27,12 @@ export type Cosmetic = {
 	coinPrice: number?, -- exactly one of the two
 	productKey: string?, -- a Robux pass
 }
+export type Product = {
+	key: string,
+	nameKey: string,
+	kind: "luck" | "pass",
+	seconds: number?, -- of lucky honey, for kind "luck" only
+}
 
 -- Health plus attack is 200, 205, 210, 215, 220 by tier, so the best is at most 10% ahead (BR2.4).
 local function species(id: string, tierId: string, health: number, attack: number): Species
@@ -156,7 +162,30 @@ return frozenCopy({
 		plant = { id = "plant", nameKey = "decor.plant", kind = "decor", coinPrice = 800 },
 		rug = { id = "rug", nameKey = "decor.rug", kind = "decor", coinPrice = 1200 },
 		well = { id = "well", nameKey = "decor.well", kind = "decor", coinPrice = 2500 },
+		goldTree = { id = "goldTree", nameKey = "decor.goldTree", kind = "decor", productKey = "goldTree" },
+		fountain = { id = "fountain", nameKey = "decor.fountain", kind = "decor", productKey = "fountain" },
+		goldNet = { id = "goldNet", nameKey = "skin.goldNet", kind = "racketSkin", productKey = "goldNet" },
+		starNet = { id = "starNet", nameKey = "skin.starNet", kind = "racketSkin", productKey = "starNet" },
 	} :: { [string]: Cosmetic },
+
+	-- What is sold for Robux. Prices are set on Roblox only and read from there.
+	productOrder = { "extraSpace", "doubleXp", "luck30", "goldTree", "fountain", "goldNet", "starNet" },
+	products = {
+		extraSpace = { key = "extraSpace", nameKey = "product.extraSpace", kind = "pass" },
+		doubleXp = { key = "doubleXp", nameKey = "product.doubleXp", kind = "pass" },
+		luck30 = { key = "luck30", nameKey = "product.luck30", kind = "luck", seconds = 1800 },
+		goldTree = { key = "goldTree", nameKey = "decor.goldTree", kind = "pass" },
+		fountain = { key = "fountain", nameKey = "decor.fountain", kind = "pass" },
+		goldNet = { key = "goldNet", nameKey = "skin.goldNet", kind = "pass" },
+		starNet = { key = "starNet", nameKey = "skin.starNet", kind = "pass" },
+	} :: { [string]: Product },
+
+	-- The pass or developer product id of each product, by game.GameId, as the test game and the public game
+	-- have their own. An id that is missing means "not for sale yet". Example:
+	-- [1234567890] = { extraSpace = 111, luck30 = 222 },
+	storeIds = {} :: { [number]: { [string]: number } },
+
+	maxReceipts = 100, -- kept in a profile, so a receipt sent twice is paid once
 
 	-- Distances in studs, speeds in studs per second, alert from 0 to 1.
 	spawning = {

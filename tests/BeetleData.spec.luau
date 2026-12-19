@@ -148,8 +148,10 @@ return {
 	["BR6.1 the five decorations have the agreed coin prices"] = function()
 		local prices = {}
 		for id, cosmetic in BeetleData.cosmetics do
-			Check.equal(cosmetic.kind, "decor", id)
-			prices[id] = cosmetic.coinPrice
+			if cosmetic.coinPrice then
+				Check.equal(cosmetic.kind, "decor", id)
+				prices[id] = cosmetic.coinPrice
+			end
 		end
 		Check.equal(prices, { lantern = 300, bench = 500, plant = 800, rug = 1200, well = 2500 })
 	end,
@@ -179,6 +181,51 @@ return {
 
 	["BR6.3 a home has 8 places for decorations"] = function()
 		Check.equal(BeetleData.decorSlotCount, 8)
+	end,
+
+	["US5.1 seven products: six passes, and the honey that adds 30 minutes"] = function()
+		local products, listed = {}, {}
+		for key, product in BeetleData.products do
+			Check.equal(product.key, key)
+			products[key] = { kind = product.kind, seconds = product.seconds }
+		end
+		for _, key in BeetleData.productOrder do
+			listed[key] = products[key]
+		end
+		Check.equal(products, {
+			extraSpace = { kind = "pass" },
+			doubleXp = { kind = "pass" },
+			luck30 = { kind = "luck", seconds = 1800 },
+			goldTree = { kind = "pass" },
+			fountain = { kind = "pass" },
+			goldNet = { kind = "pass" },
+			starNet = { kind = "pass" },
+		})
+		Check.equal(listed, products, "productOrder names every product")
+		Check.equal(#BeetleData.productOrder, 7)
+		Check.equal(BeetleData.maxReceipts, 100)
+	end,
+
+	["US5.5 the four Robux cosmetics are sold through their pass"] = function()
+		local sold = {}
+		for id, cosmetic in BeetleData.cosmetics do
+			if cosmetic.productKey then
+				Check.equal(cosmetic.productKey, id)
+				Check.equal(BeetleData.products[id].kind, "pass", id)
+				sold[id] = cosmetic.kind
+			end
+		end
+		Check.equal(sold, { goldTree = "decor", fountain = "decor", goldNet = "racketSkin", starNet = "racketSkin" })
+	end,
+
+	["BR1.2 store ids name only known products, each with a positive whole number"] = function()
+		for gameId, ids in BeetleData.storeIds do
+			assert(gameId > 0, "a game id is positive")
+			for key, id in ids do
+				assert(BeetleData.products[key], `{key} is not a product`)
+				assert(id > 0 and id % 1 == 0, `{key} needs a whole id`)
+			end
+		end
 	end,
 
 	["nothing in the catalogue can be changed"] = function()

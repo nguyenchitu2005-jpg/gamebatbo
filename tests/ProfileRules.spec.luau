@@ -121,7 +121,15 @@ local NEVER_REJECTS = {
 	shelfUsage = true,
 	earnShelfCoins = true,
 	ownsCosmetic = true,
+	applyReceipt = true,
+	grantPass = true,
+	useLuck = true,
 }
+
+local function receipt(profile: any, purchaseId: string): any
+	local record = { purchaseId = purchaseId, productKey = "luck30", grantedAt = 100 }
+	return ProfileRules.applyReceipt(profile, record, { kind = "luck", seconds = 1800 })
+end
 
 local function feed(profile: any, beetleId: string, foodId: string): any
 	return ProfileRules.feed(profile, beetleId, foodId)
@@ -178,6 +186,70 @@ local function reward(profile: any, duelId: string, now: number, coins: number?,
 end
 
 return {
+	["BR2.2 the same receipt twice adds the honey once"] = function()
+		local profile = ProfileRules.newProfile()
+		Check.equal(receipt(profile, "p1"), { ok = true, value = true })
+		Check.equal(receipt(profile, "p1"), { ok = true, value = false })
+		Check.equal(profile.luckSecondsLeft, 1800)
+		Check.equal(profile.receipts, { { purchaseId = "p1", productKey = "luck30", grantedAt = 100 } })
+	end,
+
+	["BR4.1 with 10 minutes left one more honey makes 40 minutes"] = function()
+		local profile = ProfileRules.newProfile()
+		profile.luckSecondsLeft = 600
+		receipt(profile, "p1")
+		Check.equal(profile.luckSecondsLeft, 2400)
+	end,
+
+	["BR2.2 at most 100 receipts are kept, the oldest dropped first"] = function()
+		local profile = ProfileRules.newProfile()
+		for index = 1, 105 do
+			receipt(profile, `p{index}`)
+		end
+		Check.equal(#profile.receipts, 100)
+		Check.equal(profile.receipts[1].purchaseId, "p6")
+		Check.equal(profile.receipts[100].purchaseId, "p105")
+	end,
+
+	["BR3.3 BR5.1 a pass granted twice changes nothing more, and space counts at once"] = function()
+		local profile = ProfileRules.newProfile()
+		Check.equal(ProfileRules.grantPass(profile, "extraSpace"), { ok = true })
+		local once = Check.copy(profile)
+		Check.equal(ProfileRules.grantPass(profile, "extraSpace"), { ok = true })
+		Check.equal(profile, once)
+		Check.equal(select(2, ProfileRules.shelfUsage(profile)), 12)
+		Check.equal(select(2, ProfileRules.bagUsage(profile)), 80)
+	end,
+
+	["BR4.2 honey runs down by the time in game, at most 30 seconds a tick, never below 0"] = function()
+		local profile = ProfileRules.newProfile()
+		profile.luckSecondsLeft = 100
+		Check.equal(ProfileRules.useLuck(profile, 10), 90)
+		Check.equal(ProfileRules.useLuck(profile, 500), 60)
+		Check.equal(ProfileRules.useLuck(profile, -20), 60)
+		profile.luckSecondsLeft = 4
+		Check.equal(ProfileRules.useLuck(profile, 10), 0)
+		Check.equal(profile.luckSecondsLeft, 0)
+	end,
+
+	["BR5.2 a Robux net skin changes only the look"] = function()
+		local profile = ProfileRules.newProfile()
+		Check.equal(ProfileRules.useSkin(profile, "goldNet"), { ok = false, reason = "notOwner" })
+		ProfileRules.grantPass(profile, "goldNet")
+		Check.equal(ProfileRules.useSkin(profile, "goldNet"), { ok = true })
+		Check.equal(profile.activeRacket, "wood")
+		Check.equal(profile.ownedRackets, { wood = true })
+		Check.equal(profile.luckSecondsLeft, 0)
+	end,
+
+	["BR5.2 a Robux decoration can be placed once its pass is owned, and never costs coins"] = function()
+		local profile = ProfileRules.newProfile()
+		Check.equal(ProfileRules.placeDecor(profile, 1, "goldTree"), { ok = false, reason = "notOwner" })
+		Check.equal(ProfileRules.buyCosmetic(profile, "goldTree"), { ok = false, reason = "notFound" })
+		ProfileRules.grantPass(profile, "goldTree")
+		Check.equal(ProfileRules.placeDecor(profile, 1, "goldTree"), { ok = true })
+	end,
+
 	["AC4.5.1 BR5.1 BR5.3 coins, experience and the record come in one change"] = function()
 		local profile = homeProfile(0)
 		Check.equal(reward(profile, "d1", 100), {

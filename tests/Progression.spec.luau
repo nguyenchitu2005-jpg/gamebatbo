@@ -34,6 +34,11 @@ local function payTicks(shelved: { any }, ticks: number): (number, number)
 end
 
 return {
+	["BR4.1 honey time adds up"] = function()
+		Check.equal(Progression.addLuck(0, 1800), 1800)
+		Check.equal(Progression.addLuck(600, 1800), 2400)
+	end,
+
 	["BR5.1 the winner gets more than a draw, a draw more than the loser"] = function()
 		Check.equal(Progression.duelReward("win"), { coins = 80, xp = 60 })
 		Check.equal(Progression.duelReward("draw"), { coins = 50, xp = 40 })

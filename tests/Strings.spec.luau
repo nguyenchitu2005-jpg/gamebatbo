@@ -89,6 +89,10 @@ return {
 			plant = { vi = "Chậu cây", en = "Potted Plant" },
 			rug = { vi = "Thảm lá", en = "Leaf Rug" },
 			well = { vi = "Giếng đá", en = "Stone Well" },
+			goldTree = { vi = "Cây vàng", en = "Golden Tree" },
+			fountain = { vi = "Đài phun nước", en = "Fountain" },
+			goldNet = { vi = "Vợt vàng", en = "Golden Net" },
+			starNet = { vi = "Vợt sao", en = "Star Net" },
 		}
 		local catalogues: { any } =
 			{ BeetleData.tiers, BeetleData.species, BeetleData.rackets, BeetleData.foods, BeetleData.cosmetics }
@@ -142,7 +146,6 @@ return {
 				vi = "Vợt không đổi tỉ lệ gặp bọ hiếm",
 				en = "Nets don't change the odds of rare beetles",
 			},
-			["cosmetics.noSkins"] = { vi = "Chưa có món nào", en = "Nothing here yet" },
 			["placing.none"] = { vi = "Chưa có đồ trang trí", en = "No decorations yet" },
 		}
 		for key, entry in expected do
@@ -185,6 +188,29 @@ return {
 				vi = "Húc thắng Kẹp, Kẹp thắng Thủ, Thủ thắng Húc",
 				en = "Ram beats Grab, Grab beats Guard, Guard beats Ram",
 			},
+		}
+		for key, entry in expected do
+			Check.equal(Strings.entries[key], entry, key)
+		end
+	end,
+
+	["BR1.3 BR6.1 the texts of M14, M15 and M17 from the design"] = function()
+		local expected = {
+			["shop.robux"] = { vi = "Cửa hàng Robux", en = "Robux shop" },
+			["shop.notYet"] = { vi = "Chưa mở bán", en = "Not on sale yet" },
+			["shop.loadingPrice"] = { vi = "Đang tải giá", en = "Loading price" },
+			["shop.buyRobux"] = { vi = "Mua R$ {price}", en = "Buy R$ {price}" },
+			["shop.odds"] = { vi = "Xem tỉ lệ", en = "See the odds" },
+			["shop.skinNote"] = {
+				vi = "Vợt đẹp không làm vùng trúng rộng hơn",
+				en = "Net skins don't make the hit zone wider",
+			},
+			["cosmetics.plainSkin"] = { vi = "Hình gốc", en = "Original look" },
+			["luck.title"] = { vi = "Mật may mắn, 30 phút", en = "Lucky honey, 30 minutes" },
+			["luck.base"] = { vi = "Tỉ lệ gốc", en = "Normal odds" },
+			["luck.boosted"] = { vi = "Khi dùng mật", en = "With honey" },
+			["luck.timeLeft"] = { vi = "còn {time}", en = "{time} left" },
+			["reason.purchaseCancelled"] = { vi = "Chưa mua gì", en = "Nothing was purchased" },
 		}
 		for key, entry in expected do
 			Check.equal(Strings.entries[key], entry, key)

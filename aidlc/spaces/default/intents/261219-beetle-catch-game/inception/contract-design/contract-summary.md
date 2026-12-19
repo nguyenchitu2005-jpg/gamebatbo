@@ -410,7 +410,7 @@ Thứ tự bắt buộc của một hoá đơn:
 
 ```text
 1. Roblox gửi hoá đơn (purchaseId, người mua, món)
-2. Người mua không ở server này hoặc hồ sơ chưa mở -> trả lời "chưa xử lý"
+2. Người mua không ở server này -> trả lời "chưa xử lý". Hồ sơ chưa mở -> chờ tới khi mở xong; người mua rời -> "chưa xử lý"
 3. updateAndSave(applyReceipt)
 4. saveFailed -> trả lời "chưa xử lý"
 5. Lưu xong, kể cả khi hoá đơn đã có từ trước -> trả lời "đã cấp", gửi shop.result

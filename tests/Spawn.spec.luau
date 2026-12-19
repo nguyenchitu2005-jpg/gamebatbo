@@ -63,6 +63,59 @@ local function firstCenter(): number
 end
 
 return {
+	["BR4.4 the odds of all 12 species have 4 decimals and add to exactly 100 percent"] = function()
+		for _, hasLuck in { false, true } do
+			local weights = Spawn.weights(hasLuck)
+			local total = 0
+			for _, weight in weights do
+				total += weight
+			end
+			local inTier: { [string]: number } = {}
+			for _, species in BeetleData.species do
+				inTier[species.tierId] = (inTier[species.tierId] or 0) + 1
+			end
+
+			local rows = Spawn.speciesOdds(hasLuck)
+			Check.equal(#rows, 12)
+			local units, seen, lastStars = 0, {}, 0
+			for _, row in rows do
+				assert(not seen[row.speciesId], `{row.speciesId} is listed twice`)
+				seen[row.speciesId] = true
+				Check.equal(row.tierId, BeetleData.species[row.speciesId].tierId)
+				assert(BeetleData.tiers[row.tierId].stars >= lastStars, "grouped by tier, from common up")
+				lastStars = BeetleData.tiers[row.tierId].stars
+				local exact = weights[row.tierId] / total / inTier[row.tierId] * 100
+				near(row.percent, exact, 0.0001, row.speciesId)
+				near(row.percent * 10_000, math.round(row.percent * 10_000), 1e-6, "4 decimals")
+				units += math.round(row.percent * 10_000)
+			end
+			Check.equal(units, 1_000_000, `luck {hasLuck}`)
+		end
+	end,
+
+	["BR4.4 the species table is what rollSpecies really does"] = function()
+		for _, hasLuck in { false, true } do
+			-- An even grid over both random numbers. 1150 is a multiple of both totals, 12 of every tier size.
+			local tierSteps, speciesSteps = if hasLuck then 1150 else 1200, 12
+			local counts: { [string]: number } = {}
+			for i = 0, tierSteps - 1 do
+				for j = 0, speciesSteps - 1 do
+					local values = { (i + 0.5) / tierSteps, (j + 0.5) / speciesSteps }
+					local index = 0
+					local id = Spawn.rollSpecies(hasLuck, function()
+						index += 1
+						return values[index]
+					end)
+					counts[id] = (counts[id] or 0) + 1
+				end
+			end
+			for _, row in Spawn.speciesOdds(hasLuck) do
+				local rolledPercent = counts[row.speciesId] / (tierSteps * speciesSteps) * 100
+				near(rolledPercent, row.percent, 0.0001, row.speciesId)
+			end
+		end
+	end,
+
 	["BR1.2 the odds table shows the published percentages"] = function()
 		local function rounded(hasLuck: boolean): { string }
 			local rows = {}

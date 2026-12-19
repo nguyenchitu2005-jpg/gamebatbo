@@ -1,0 +1,278 @@
+{
+  "stage": "code-generation",
+  "unit": "u5-shop",
+  "upstream_ids": [
+    "AC1.1.1",
+    "AC1.1.2",
+    "AC1.1.3",
+    "AC1.1.4",
+    "AC1.1.5",
+    "AC2.1.1",
+    "AC2.1.2",
+    "AC2.1.3",
+    "AC5.1.1",
+    "AC5.1.2",
+    "AC5.1.3",
+    "AC5.1.4",
+    "AC5.1.5",
+    "AC5.2.1",
+    "AC5.2.2",
+    "AC5.3.1",
+    "AC5.3.2",
+    "AC5.3.3",
+    "AC5.3.4",
+    "AC5.3.5",
+    "AC5.3.6",
+    "AC5.4.1",
+    "AC5.4.2",
+    "AC5.4.3",
+    "AC5.5.1",
+    "AC5.5.2",
+    "AC7.1.1",
+    "AC7.1.2",
+    "AC7.1.3",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR2.1",
+    "BR2.2",
+    "BR3.1",
+    "BR3.2",
+    "BR3.3",
+    "BR4.1",
+    "BR4.2",
+    "BR4.3",
+    "BR4.4",
+    "BR5.1",
+    "BR5.2",
+    "BR6.1",
+    "BR6.2"
+  ],
+  "coverage": [
+    {
+      "id": "AC1.1.1",
+      "status": "N/A",
+      "target": "u1-foundation"
+    },
+    {
+      "id": "AC1.1.2",
+      "status": "N/A",
+      "target": "u1-foundation"
+    },
+    {
+      "id": "AC1.1.3",
+      "status": "N/A",
+      "target": "u1-foundation"
+    },
+    {
+      "id": "AC1.1.4",
+      "status": "N/A",
+      "target": "u1-foundation"
+    },
+    {
+      "id": "AC1.1.5",
+      "status": "N/A",
+      "target": "u1-foundation"
+    },
+    {
+      "id": "AC2.1.1",
+      "status": "N/A",
+      "target": "u2-forest"
+    },
+    {
+      "id": "AC2.1.2",
+      "status": "N/A",
+      "target": "u2-forest"
+    },
+    {
+      "id": "AC2.1.3",
+      "status": "N/A",
+      "target": "u2-forest"
+    },
+    {
+      "id": "AC5.1.1",
+      "status": "OK",
+      "target": "src/client/ShopUI.luau"
+    },
+    {
+      "id": "AC5.1.2",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "AC5.1.3",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "AC5.1.4",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "AC5.1.5",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "AC5.2.1",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC5.2.2",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC5.3.1",
+      "status": "OK",
+      "target": "src/client/ShopUI.luau"
+    },
+    {
+      "id": "AC5.3.2",
+      "status": "OK",
+      "target": "src/shared/Progression.luau"
+    },
+    {
+      "id": "AC5.3.3",
+      "status": "OK",
+      "target": "src/server/PlayerData.luau"
+    },
+    {
+      "id": "AC5.3.4",
+      "status": "OK",
+      "target": "src/client/ShopUI.luau"
+    },
+    {
+      "id": "AC5.3.5",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "AC5.3.6",
+      "status": "OK",
+      "target": "src/shared/Spawn.luau"
+    },
+    {
+      "id": "AC5.4.1",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC5.4.2",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "AC5.4.3",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "AC5.5.1",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC5.5.2",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC7.1.1",
+      "status": "N/A",
+      "target": "u2-forest"
+    },
+    {
+      "id": "AC7.1.2",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "AC7.1.3",
+      "status": "N/A",
+      "target": "u1-foundation"
+    },
+    {
+      "id": "BR1.1",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "BR1.2",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "BR1.3",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "BR2.1",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "BR2.2",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR3.1",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "BR3.2",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "BR3.3",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR4.1",
+      "status": "OK",
+      "target": "src/shared/Progression.luau"
+    },
+    {
+      "id": "BR4.2",
+      "status": "OK",
+      "target": "src/server/PlayerData.luau"
+    },
+    {
+      "id": "BR4.3",
+      "status": "OK",
+      "target": "src/server/Shop.luau"
+    },
+    {
+      "id": "BR4.4",
+      "status": "OK",
+      "target": "src/shared/Spawn.luau"
+    },
+    {
+      "id": "BR5.1",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR5.2",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR6.1",
+      "status": "OK",
+      "target": "src/client/ShopUI.luau"
+    },
+    {
+      "id": "BR6.2",
+      "status": "OK",
+      "target": "src/client/ShopUI.luau"
+    }
+  ]
+}

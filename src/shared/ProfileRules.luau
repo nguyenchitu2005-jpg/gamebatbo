@@ -392,4 +392,36 @@ function ProfileRules.earnShelfCoins(profile: Types.Profile, seconds: number): n
 	return coins
 end
 
+-- Adds a paid honey once. False means this receipt was added before (BR2.2 of U5).
+function ProfileRules.applyReceipt(
+	profile: Types.Profile,
+	record: Types.ReceiptRecord,
+	grant: { kind: "luck", seconds: number }
+): Types.Result<boolean>
+	for _, existing in profile.receipts do
+		if existing.purchaseId == record.purchaseId then
+			return { ok = true, value = false }
+		end
+	end
+	table.insert(profile.receipts, table.clone(record))
+	while #profile.receipts > BeetleData.maxReceipts do
+		table.remove(profile.receipts, 1)
+	end
+	profile.luckSecondsLeft = Progression.addLuck(profile.luckSecondsLeft, grant.seconds)
+	return { ok = true, value = true }
+end
+
+-- A pass is never taken away again (BR3.3 of U5).
+function ProfileRules.grantPass(profile: Types.Profile, productKey: string): Types.Result<nil>
+	profile.ownedPasses[productKey] = true
+	return { ok = true }
+end
+
+-- Takes the time of one tick off the honey and returns what is left (BR4.2 of U5).
+function ProfileRules.useLuck(profile: Types.Profile, seconds: number): number
+	local used = math.clamp(seconds, 0, BeetleData.shelfIncome.maxTickSeconds)
+	profile.luckSecondsLeft = math.max(profile.luckSecondsLeft - used, 0)
+	return profile.luckSecondsLeft
+end
+
 return ProfileRules

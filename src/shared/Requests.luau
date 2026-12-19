@@ -41,6 +41,9 @@ Requests.rules = {
 	["duel.leave"] = { fields = { duelId = "string" }, perSecond = 2 },
 	["duel.closeResult"] = { fields = { duelId = "string" }, perSecond = 2 },
 	["duel.state"] = { fields = {}, perSecond = 1 },
+	-- U5. A product is named, never a price or an id; what was paid is only heard from Roblox.
+	["shop.status"] = { fields = {}, perSecond = 1 },
+	["shop.buy"] = { fields = { productKey = "string" }, perSecond = 1 },
 } :: { [string]: Rule }
 
 -- One per player.

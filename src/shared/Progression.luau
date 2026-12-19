@@ -37,6 +37,11 @@ function Progression.gainedXp(baseXp: number, hasDoubleXp: boolean): number
 	return if hasDoubleXp then baseXp * 2 else baseXp
 end
 
+-- Lucky honey bought on top of what is left is added to it (BR4.1 of U5).
+function Progression.addLuck(secondsLeft: number, seconds: number): number
+	return secondsLeft + seconds
+end
+
 -- Before the double experience pass, which ProfileRules.applyDuelReward adds (BR5.1).
 function Progression.duelReward(outcome: "win" | "lose" | "draw"): { coins: number, xp: number }
 	return BeetleData.duel.rewards[outcome]

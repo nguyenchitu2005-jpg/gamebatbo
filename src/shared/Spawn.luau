@@ -5,6 +5,9 @@
 local BeetleData = require("./BeetleData")
 
 export type OddsRow = { tierId: string, percent: number }
+export type SpeciesOddsRow = { speciesId: string, tierId: string, percent: number }
+
+local ODDS_UNITS = 1_000_000 -- 100 percent in steps of 0.0001
 
 local alert = BeetleData.alert
 local swinging = BeetleData.swinging
@@ -45,6 +48,42 @@ function Spawn.oddsTable(hasLuck: boolean): { OddsRow }
 	local rows = {}
 	for _, tierId in BeetleData.tierOrder do
 		table.insert(rows, { tierId = tierId, percent = weights[tierId] / total * 100 })
+	end
+	return rows
+end
+
+-- The odds of every species for the honey table, from common up (BR4.4 of U5). Each has 4 decimals, as
+-- Roblox's rules for paid random items ask, and the column adds to exactly 100: the parts lost by rounding
+-- down go to the largest remainders.
+function Spawn.speciesOdds(hasLuck: boolean): { SpeciesOddsRow }
+	local weights = Spawn.weights(hasLuck)
+	local total = sum(weights)
+	local rows: { SpeciesOddsRow } = {}
+	local remainders: { number } = {}
+	local order: { number } = {}
+	local left = ODDS_UNITS
+	for _, tierId in BeetleData.tierOrder do
+		local ids = speciesByTier[tierId]
+		for _, id in ids do
+			local exact = weights[tierId] * ODDS_UNITS / (total * #ids)
+			local units = math.floor(exact)
+			left -= units
+			table.insert(rows, { speciesId = id, tierId = tierId, percent = units })
+			table.insert(remainders, exact - units)
+			table.insert(order, #rows)
+		end
+	end
+	table.sort(order, function(a, b)
+		if remainders[a] ~= remainders[b] then
+			return remainders[a] > remainders[b]
+		end
+		return a < b
+	end)
+	for index = 1, left do
+		rows[order[index]].percent += 1
+	end
+	for _, row in rows do
+		row.percent /= ODDS_UNITS / 100
 	end
 	return rows
 end
