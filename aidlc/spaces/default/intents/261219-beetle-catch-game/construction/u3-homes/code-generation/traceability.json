@@ -1,0 +1,350 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-homes",
+  "upstream_ids": [
+    "AC2.4.1",
+    "AC2.4.2",
+    "AC2.4.3",
+    "AC2.4.4",
+    "AC2.4.5",
+    "AC3.1.1",
+    "AC3.1.2",
+    "AC3.1.3",
+    "AC3.2.1",
+    "AC3.2.2",
+    "AC3.2.3",
+    "AC3.2.4",
+    "AC3.2.5",
+    "AC3.3.1",
+    "AC3.3.2",
+    "AC3.4.1",
+    "AC3.4.2",
+    "AC3.5.1",
+    "AC3.5.2",
+    "AC3.5.3",
+    "AC3.5.4",
+    "AC3.5.5",
+    "AC3.6.1",
+    "AC3.6.2",
+    "AC3.6.3",
+    "AC3.7.1",
+    "AC3.7.2",
+    "AC3.7.3",
+    "AC3.7.4",
+    "AC3.7.5",
+    "AC3.7.6",
+    "AC3.7.7",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR2.1",
+    "BR2.2",
+    "BR2.3",
+    "BR2.4",
+    "BR2.5",
+    "BR2.6",
+    "BR3.1",
+    "BR3.2",
+    "BR4.1",
+    "BR4.2",
+    "BR4.3",
+    "BR4.4",
+    "BR5.1",
+    "BR5.2",
+    "BR5.3",
+    "BR6.1",
+    "BR6.2",
+    "BR6.5",
+    "BR6.3",
+    "BR6.4",
+    "BR7.1",
+    "BR7.2"
+  ],
+  "coverage": [
+    {
+      "id": "AC2.4.1",
+      "status": "N/A",
+      "target": "u2-forest"
+    },
+    {
+      "id": "AC2.4.2",
+      "status": "N/A",
+      "target": "u2-forest"
+    },
+    {
+      "id": "AC2.4.3",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC2.4.4",
+      "status": "N/A",
+      "target": "u2-forest"
+    },
+    {
+      "id": "AC2.4.5",
+      "status": "N/A",
+      "target": "u2-forest"
+    },
+    {
+      "id": "AC3.1.1",
+      "status": "OK",
+      "target": "src/server/Homes.luau"
+    },
+    {
+      "id": "AC3.1.2",
+      "status": "OK",
+      "target": "src/server/Homes.luau"
+    },
+    {
+      "id": "AC3.1.3",
+      "status": "OK",
+      "target": "src/server/Homes.luau"
+    },
+    {
+      "id": "AC3.2.1",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.2.2",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.2.3",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.2.4",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.2.5",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.3.1",
+      "status": "OK",
+      "target": "src/server/Homes.luau"
+    },
+    {
+      "id": "AC3.3.2",
+      "status": "OK",
+      "target": "tests/Requests.spec.luau"
+    },
+    {
+      "id": "AC3.4.1",
+      "status": "OK",
+      "target": "src/shared/Progression.luau"
+    },
+    {
+      "id": "AC3.4.2",
+      "status": "OK",
+      "target": "src/shared/Progression.luau"
+    },
+    {
+      "id": "AC3.5.1",
+      "status": "OK",
+      "target": "src/client/FeedUI.luau"
+    },
+    {
+      "id": "AC3.5.2",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.5.3",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.5.4",
+      "status": "OK",
+      "target": "src/client/FeedUI.luau"
+    },
+    {
+      "id": "AC3.5.5",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.6.1",
+      "status": "OK",
+      "target": "src/client/HomeUI.luau"
+    },
+    {
+      "id": "AC3.6.2",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.6.3",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.7.1",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.7.2",
+      "status": "OK",
+      "target": "src/shared/BeetleData.luau"
+    },
+    {
+      "id": "AC3.7.3",
+      "status": "OK",
+      "target": "src/shared/BeetleData.luau"
+    },
+    {
+      "id": "AC3.7.4",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.7.5",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.7.6",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "AC3.7.7",
+      "status": "OK",
+      "target": "src/shared/BeetleData.luau"
+    },
+    {
+      "id": "BR1.1",
+      "status": "OK",
+      "target": "src/server/Homes.luau"
+    },
+    {
+      "id": "BR1.2",
+      "status": "OK",
+      "target": "src/server/Homes.luau"
+    },
+    {
+      "id": "BR1.3",
+      "status": "OK",
+      "target": "src/server/Homes.luau"
+    },
+    {
+      "id": "BR2.1",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR2.2",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR2.3",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR2.4",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR2.5",
+      "status": "OK",
+      "target": "src/server/Homes.luau"
+    },
+    {
+      "id": "BR2.6",
+      "status": "OK",
+      "target": "src/server/Homes.luau"
+    },
+    {
+      "id": "BR3.1",
+      "status": "OK",
+      "target": "src/shared/Progression.luau"
+    },
+    {
+      "id": "BR3.2",
+      "status": "OK",
+      "target": "src/server/PlayerData.luau"
+    },
+    {
+      "id": "BR4.1",
+      "status": "OK",
+      "target": "src/shared/Progression.luau"
+    },
+    {
+      "id": "BR4.2",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR4.3",
+      "status": "OK",
+      "target": "src/shared/Progression.luau"
+    },
+    {
+      "id": "BR4.4",
+      "status": "OK",
+      "target": "src/server/Homes.luau"
+    },
+    {
+      "id": "BR5.1",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR5.2",
+      "status": "OK",
+      "target": "src/client/HomeUI.luau"
+    },
+    {
+      "id": "BR5.3",
+      "status": "OK",
+      "target": "src/server/Activity.luau"
+    },
+    {
+      "id": "BR6.1",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR6.2",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR6.5",
+      "status": "OK",
+      "target": "src/shared/BeetleData.luau"
+    },
+    {
+      "id": "BR6.3",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR6.4",
+      "status": "OK",
+      "target": "src/shared/ProfileRules.luau"
+    },
+    {
+      "id": "BR7.1",
+      "status": "OK",
+      "target": "src/client/ShopUI.luau"
+    },
+    {
+      "id": "BR7.2",
+      "status": "OK",
+      "target": "src/client/ShelfUI.luau"
+    }
+  ]
+}

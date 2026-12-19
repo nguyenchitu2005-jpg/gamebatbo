@@ -5,6 +5,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Activity = require("./Activity")
+local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
 local Gateway = require("./Gateway")
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 local ProfileStore = require("./vendor/ProfileStore")
@@ -20,6 +22,8 @@ type Entry = {
 	profile: any, -- ProfileStore's profile object, nil until loaded
 	hasLeft: boolean,
 }
+
+export type Activity = Activity.Activity
 
 local LOAD_TIMEOUT_SECONDS = 30
 local RELEASE_WAIT_SECONDS = 10
@@ -39,6 +43,8 @@ local openSessions: { [string]: Session.Session } = {} -- by profile key, until 
 local runningLoads: { [string]: Session.Session } = {} -- by profile key, cancelled loads included
 local readyCallbacks: { (player: Player) -> () } = {}
 local leavingCallbacks: { (player: Player) -> () } = {}
+local changedCallbacks: { (player: Player) -> () } = {}
+local activities: Activity.Board = {} -- by Player, only while the profile is open
 
 local PlayerData = {}
 
@@ -46,15 +52,19 @@ local function profileKey(player: Player): string
 	return tostring(player.UserId)
 end
 
-local function runReadyCallbacks(player: Player)
-	for _, callback in readyCallbacks do
+local function runCallbacks(callbacks: { (player: Player) -> () }, player: Player, place: string)
+	for _, callback in callbacks do
 		task.spawn(function()
 			local ok, message = pcall(callback, player)
 			if not ok then
-				Telemetry.report("callbackFailed", "PlayerData.onReady", tostring(message))
+				Telemetry.report("callbackFailed", place, tostring(message))
 			end
 		end)
 	end
+end
+
+local function runReadyCallbacks(player: Player)
+	runCallbacks(readyCallbacks, player, "PlayerData.onReady")
 end
 
 local function runLeavingCallbacks(player: Player)
@@ -81,6 +91,8 @@ local function queueSend(entry: Entry)
 		Session.sent(session, os.clock())
 		if session.state == "ready" then
 			Gateway.notify(entry.player, "profile.changed", ProfileRules.toClient(entry.profile.Data))
+			-- Here, so the callbacks hear of every change at most twice a second, the last one always.
+			runCallbacks(changedCallbacks, entry.player, "PlayerData.onChanged")
 		end
 	end)
 end
@@ -89,6 +101,28 @@ local function closeSession(entry: Entry, hasLastSave: boolean)
 	if Session.startLeaving(entry.session, hasLastSave) then
 		runLeavingCallbacks(entry.player)
 		Session.finishLeaving(entry.session)
+		activities[entry.player] = nil -- after the callbacks, which may still need it
+	end
+end
+
+-- The one tick of an open profile. It pays only for time in this visit, from the moment the profile
+-- was ready (BR3.2).
+local function runTicks(entry: Entry)
+	local session = entry.session
+	local lastAt = os.clock()
+	while session.state == "ready" do
+		task.wait(BeetleData.shelfIncome.tickSeconds)
+		if session.state ~= "ready" then
+			return -- it closed while this waited
+		end
+		local now = os.clock()
+		local ok, result = pcall(ProfileRules.earnShelfCoins, entry.profile.Data, now - lastAt)
+		lastAt = now
+		if not ok then
+			Telemetry.report("callbackFailed", "PlayerData.tick", tostring(result))
+		elseif result > 0 then
+			queueSend(entry) -- only for a whole coin; the fraction is not shown
+		end
 	end
 end
 
@@ -198,6 +232,7 @@ local function load(entry: Entry)
 		watchProfile(entry, key)
 		runReadyCallbacks(player)
 		queueSend(entry)
+		task.spawn(runTicks, entry)
 	end
 end
 
@@ -290,6 +325,59 @@ end
 -- `update`, but must not wait. Register before `start`.
 function PlayerData.onLeaving(callback: (player: Player) -> ())
 	table.insert(leavingCallbacks, callback)
+end
+
+-- Runs after a change reached the client, at most twice a second per player and always for the last
+-- change. May wait. Register before `start`.
+function PlayerData.onChanged(callback: (player: Player) -> ())
+	table.insert(changedCallbacks, callback)
+end
+
+-- Duels (C2). U3 only reads `activityOf`; U4 calls the rest.
+
+-- Both players go to "picking", or neither does.
+function PlayerData.startDuel(playerA: Player, playerB: Player, duelId: string): Types.Result<nil>
+	if not PlayerData.isReady(playerA) or not PlayerData.isReady(playerB) then
+		return { ok = false, reason = "notReady" }
+	end
+	if not Activity.start(activities, playerA, playerB, duelId, workspace:GetServerTimeNow()) then
+		return { ok = false, reason = "busy" }
+	end
+	return { ok = true }
+end
+
+-- Locks the picked beetle at once, so it cannot be moved, fed or let go during the duel (BR5.3).
+function PlayerData.lockBeetle(player: Player, duelId: string, beetleId: string): Types.Result<nil>
+	local entry = entries[player]
+	if not entry or not PlayerData.isReady(player) or not entry.profile.Data.beetles[beetleId] then
+		return { ok = false, reason = "notFound" }
+	end
+	local refusal = Activity.lock(activities, player, duelId, beetleId)
+	if refusal then
+		return { ok = false, reason = refusal }
+	end
+	return { ok = true }
+end
+
+function PlayerData.beginFight(player: Player, duelId: string)
+	Activity.beginFight(activities, player, duelId, workspace:GetServerTimeNow())
+end
+
+-- Frees the beetle now; the player stays busy until the result is closed, at most 30 seconds.
+function PlayerData.showResult(player: Player, duelId: string)
+	Activity.showResult(activities, player, duelId, workspace:GetServerTimeNow())
+	task.delay(Activity.RESULT_SECONDS, Activity.clear, activities, player, duelId)
+end
+
+-- A different duelId is ignored.
+function PlayerData.clearActivity(player: Player, duelId: string)
+	Activity.clear(activities, player, duelId)
+end
+
+-- A frozen copy, or nil when the player is not busy with a duel.
+function PlayerData.activityOf(player: Player): Activity?
+	local activity = activities[player]
+	return if activity then table.freeze(table.clone(activity)) else nil
 end
 
 -- Handles `profile.get`.

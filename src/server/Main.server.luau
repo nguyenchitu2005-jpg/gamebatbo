@@ -3,6 +3,7 @@
 
 local Forest = require("./Forest")
 local Gateway = require("./Gateway")
+local Homes = require("./Homes")
 local PlayerData = require("./PlayerData")
 
 assert(workspace:FindFirstChild("SpawnLocation"), "The place file has no Workspace.SpawnLocation")
@@ -10,7 +11,11 @@ assert(workspace:FindFirstChild("SpawnLocation"), "The place file has no Workspa
 Gateway.handle("profile.get", PlayerData.clientProfile)
 Gateway.handle("profile.retry", PlayerData.retryLoad)
 Gateway.handle("catch.swing", Forest.swing)
+for name, handler in Homes.handlers do
+	Gateway.handle(name, handler)
+end
 
 Forest.start()
+Homes.start()
 PlayerData.start()
 Gateway.start()

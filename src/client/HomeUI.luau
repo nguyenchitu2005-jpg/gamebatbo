@@ -1,12 +1,17 @@
 --!strict
--- The bag, screen M4: every beetle that is not on a shelf. Looking and sorting only; U3 adds the rest.
+-- The bag, screen M4: every beetle that is not on a shelf. Picking one puts it on a shelf, feeds it or
+-- lets it go (M6). M7 also opens it to pick a beetle for one shelf.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
+local FeedUI = require("./FeedUI")
 local ForestArrow = require("./ForestArrow")
+local HomeWorld = require("./HomeWorld")
 local Interface = require("./Interface")
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
+local Progression = require(ReplicatedStorage.Shared.Progression)
+local Screen = require("./Screen")
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require("./Theme")
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -18,7 +23,6 @@ local CARDS_PER_ROW = 4
 local CARD_HEIGHT = 132
 
 local sortBy: "tier" | "level" = "tier"
-local refresh: (() -> ())? = nil -- redraws the open bag
 
 local HomeUI = {}
 
@@ -58,12 +62,9 @@ local function buildEmpty(parent: Instance): Frame
 	empty.Size = UDim2.fromScale(1, 1)
 	empty.BackgroundTransparency = 1
 	empty.Parent = parent
-	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, Theme.gap)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
+	local list = Screen.list(empty, Enum.FillDirection.Vertical, Theme.gap)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
-	list.Parent = empty
 	local label = Interface.label(Strings.text("bag.empty"))
 	label.LayoutOrder = 1
 	label.Parent = empty
@@ -73,92 +74,177 @@ local function buildEmpty(parent: Instance): Frame
 	return empty
 end
 
-local function buildBag(body: Frame)
-	local title = Interface.label("", true)
-	title.Size = UDim2.fromScale(0.5, 0)
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Parent = body
-
-	local sortButton: TextButton
-	sortButton = Interface.button({
-		textKey = "bag.sortTier",
-		style = "normal",
-		onPress = function()
-			sortBy = if sortBy == "tier" then "level" else "tier"
-			if refresh then
-				refresh()
+-- Which shelf a bag beetle goes on. A taken shelf swaps the two beetles (BR2.2).
+local function chooseShelf(beetleId: string)
+	Interface.openPanel("pickShelf", function(body)
+		Screen.title(body).Text = Strings.text("home.pickShelf")
+		local area = Screen.scroll(body, nil)
+		Screen.list(area, Enum.FillDirection.Vertical, Theme.gapSmall)
+		Screen.keepDrawn(body, function()
+			local profile = Interface.profile()
+			if not profile then
+				return
 			end
-		end,
+			local onShelf: { [number]: Types.Beetle } = {}
+			for _, beetle in profile.beetles do
+				if beetle.shelf then
+					onShelf[beetle.shelf] = beetle
+				end
+			end
+			local _, shelfCount = ProfileRules.shelfUsage(profile)
+			Screen.clear(area)
+			for shelf = 1, shelfCount do
+				local there = onShelf[shelf]
+				local button = Screen.button(area, shelf, "bag.toShelf", function()
+					if Screen.send("shelf.place", { beetleId = beetleId, shelf = shelf }) then
+						Interface.closePanel()
+					end
+				end)
+				local what = if there then Screen.describe(there) else Strings.text("slot.empty")
+				button.Text = `{Strings.text("home.shelf", { shelf = shelf })}: {what}`
+			end
+		end)
+	end, "bag")
+end
+
+-- M6: asks first, with the beetle and the coins, and lets go only on yes (BR5.2).
+local function release(beetleId: string, beetle: Types.Beetle)
+	local isConfirmed = Interface.confirm({
+		titleKey = "release.title",
+		bodyKey = "release.body",
+		safeKey = "release.keep",
+		dangerKey = "bag.release",
+		values = { beetle = Screen.describe(beetle), coins = Progression.releaseCoins(beetle) },
 	})
-	sortButton.AnchorPoint = Vector2.new(1, 0)
-	sortButton.Position = UDim2.new(1, -Theme.minTouch, 0, -Theme.gapSmall) -- left of the X, at its height
-	sortButton.Parent = body
+	if not isConfirmed then
+		return
+	end
+	local ok, value = Screen.send("beetle.release", { beetleId = beetleId })
+	if ok then
+		Interface.notify("release.done", { coins = value.coins })
+	end
+end
 
-	local area = Instance.new("ScrollingFrame")
-	area.Name = "Beetles"
-	area.Position = UDim2.fromOffset(0, Theme.minTouch)
-	area.Size = UDim2.new(1, 0, 1, -Theme.minTouch)
-	area.BackgroundTransparency = 1
-	area.BorderSizePixel = 0
-	area.CanvasSize = UDim2.fromScale(0, 0)
-	area.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	area.ScrollingDirection = Enum.ScrollingDirection.Y
-	area.ScrollBarImageColor3 = Theme.colors.inkSoft
-	area.Parent = body
-	local grid = Instance.new("UIGridLayout")
-	grid.CellPadding = UDim2.fromOffset(Theme.gapSmall, Theme.gapSmall)
-	grid.CellSize = UDim2.new(1 / CARDS_PER_ROW, -Theme.gapSmall, 0, CARD_HEIGHT)
-	grid.FillDirectionMaxCells = CARDS_PER_ROW
-	grid.SortOrder = Enum.SortOrder.LayoutOrder
-	grid.Parent = area
-	local padding = Instance.new("UIPadding") -- room for the outline of the first cards
-	padding.PaddingTop = UDim.new(0, Theme.gapSmall)
-	padding.PaddingLeft = UDim.new(0, 2)
-	padding.Parent = area
-	local empty = buildEmpty(body)
+-- Opens M4. With `forShelf`, pressing a beetle puts it on that shelf and goes back to M7.
+local function openBag(forShelf: number?)
+	local selectedId: string? = nil
+	Interface.openPanel("bag", function(body)
+		local title = Screen.title(body)
+		title.Size = UDim2.fromScale(0.5, 0)
+		local sortButton = Screen.button(body, 0, "bag.sortTier", function()
+			sortBy = if sortBy == "tier" then "level" else "tier"
+			Screen.redraw()
+		end)
+		Screen.besideTitle(sortButton, body)
 
-	local function draw()
-		local profile = Interface.profile()
-		if not profile or not body:IsDescendantOf(game) then
-			return
+		local footer = Screen.footer(body)
+		local selectedLabel = Screen.text(footer, 1, "")
+		local actions = Screen.row(footer, 2)
+		local function selected(): (Types.Beetle?, string?)
+			local profile = Interface.profile()
+			local beetle = if profile and selectedId then profile.beetles[selectedId] else nil
+			if beetle and beetle.shelf == nil then
+				return beetle, selectedId
+			end
+			return nil, nil
 		end
-		local used, capacity = ProfileRules.bagUsage(profile)
-		title.Text = Strings.text("bag.title", { used = used, capacity = capacity })
-		sortButton.Text = Strings.text(if sortBy == "tier" then "bag.sortTier" else "bag.sortLevel")
-		sortButton.Interactable = true
-		sortButton.Visible = used > 0
-		area.Visible = used > 0
-		empty.Visible = used == 0
-		for _, child in area:GetChildren() do
-			if child:IsA("Frame") then
-				child:Destroy()
+		local toShelf = Screen.button(actions, 1, "bag.toShelf", function()
+			local _, beetleId = selected()
+			if beetleId then
+				chooseShelf(beetleId)
+			end
+		end)
+		local feed = Screen.button(actions, 2, "bag.feed", function()
+			local _, beetleId = selected()
+			if beetleId then
+				FeedUI.open(beetleId, "bag")
+			end
+		end)
+		local letGo = Screen.button(actions, 3, "bag.release", function()
+			local beetle, beetleId = selected()
+			if beetle and beetleId then
+				release(beetleId, beetle)
+			end
+		end)
+		footer.Visible = forShelf == nil
+
+		local area = Screen.scroll(body, if forShelf then nil else footer)
+		Screen.grid(area, CARDS_PER_ROW, CARD_HEIGHT)
+		local empty = buildEmpty(body)
+
+		local isPlacing = false -- a second tap while waiting would close the panel underneath too
+		local function press(beetleId: string)
+			if forShelf then
+				if isPlacing then
+					return
+				end
+				isPlacing = true
+				if Screen.send("shelf.place", { beetleId = beetleId, shelf = forShelf }) then
+					Interface.closePanel()
+				else
+					isPlacing = false
+				end
+			else
+				selectedId = beetleId
+				Screen.redraw()
 			end
 		end
-		for index, row in sortedBag(profile) do
-			local card = Interface.beetleCard(row.beetleId, row.beetle)
-			card.LayoutOrder = index
-			card.Parent = area
-		end
-	end
-	refresh = draw
-	draw()
+
+		Screen.keepDrawn(body, function()
+			local profile = Interface.profile()
+			if not profile then
+				return
+			end
+			local used, capacity = ProfileRules.bagUsage(profile)
+			title.Text = if forShelf
+				then Strings.text("bag.pickTitle", { shelf = forShelf })
+				else Strings.text("bag.title", { used = used, capacity = capacity })
+			Screen.setButton(
+				sortButton,
+				Strings.text(if sortBy == "tier" then "bag.sortTier" else "bag.sortLevel"),
+				true
+			)
+			sortButton.Visible = used > 0
+			area.Visible = used > 0
+			empty.Visible = used == 0
+			Screen.clear(area)
+			for index, row in sortedBag(profile) do
+				local card = Interface.beetleCard(row.beetleId, row.beetle, function()
+					press(row.beetleId)
+				end)
+				card.LayoutOrder = index
+				card.Parent = area
+				if row.beetleId == selectedId then
+					Screen.markChosen(card)
+				end
+			end
+
+			local beetle = selected()
+			selectedLabel.Text = if beetle
+				then Strings.text("bag.selected", { beetle = Screen.describe(beetle) })
+				else Strings.text("bag.chooseOne")
+			local isAtHome = HomeWorld.isAtMine()
+			Screen.setButton(
+				toShelf,
+				Strings.text(if beetle and not isAtHome then "home.goHomeToShelve" else "bag.toShelf"),
+				beetle ~= nil and isAtHome
+			)
+			Screen.setButton(feed, Strings.text("bag.feed"), beetle ~= nil)
+			Screen.setButton(letGo, Strings.text("bag.release"), beetle ~= nil)
+		end)
+	end, if forShelf then "home" else nil)
+end
+
+-- M7's [Place] and [Change]: pick a beetle from the bag for this shelf.
+function HomeUI.pickForShelf(shelf: number)
+	openBag(shelf)
 end
 
 function HomeUI.start()
 	Interface.addHudItem("bagButton", HUD_ORDER, function(slot)
-		local button = Interface.button({
-			textKey = "bag.open",
-			style = "normal",
-			onPress = function()
-				Interface.openPanel("bag", buildBag)
-			end,
-		})
-		button.Parent = slot
-	end)
-	Interface.onProfile(function()
-		if refresh then
-			refresh()
-		end
+		Screen.button(slot, 0, "bag.open", function()
+			openBag(nil)
+		end)
 	end)
 end
 

@@ -123,6 +123,7 @@ beginFight: (player: Player, duelId: string) -> ()
 showResult: (player: Player, duelId: string) -> () -- nhả bọ ngay, tự xoá trạng thái sau 30 giây
 clearActivity: (player: Player, duelId: string) -> () -- duelId khác thì bỏ qua
 activityOf: (player: Player) -> Activity?
+onChanged: (callback: (player: Player) -> ()) -> () -- sau mỗi lần gửi hồ sơ, tối đa 2 lần mỗi giây, luôn với hồ sơ mới nhất; được chờ
 ```
 
 - Có `Activity` ở bất kỳ trạng thái nào thì người đó đang bận: không nhận lời mời (AC4.1.4) và không mở được thanh toán (AC5.1.4). `startDuel` trả về `busy` nếu một trong hai đang có trạng thái, và khi đó không đổi gì của ai.
@@ -170,7 +171,7 @@ export type Grant = { kind: "luck", seconds: number }
 - Người thoát khỏi server được ghi trong `onLeaving`, trước lần lưu cuối.
 - `ownsCosmetic` là chỗ duy nhất trả lời "đã có món này chưa": có trong `ownedCosmetics` (mua bằng xu), hoặc `productKey` của món có trong `ownedPasses` (vé Robux). `useSkin` và `placeDecor` dùng hàm này.
 
-`placeBeetle` lên kệ đã có bọ thì hai con đổi chỗ. Các hàm có `busy` nhận thêm mã con bọ đang bị khoá từ PlayerData.
+`placeBeetle` lên kệ đã có bọ thì hai con đổi chỗ; con ở kệ đích đang bị khoá thì cũng trả về `busy`. Các hàm có `busy` nhận thêm mã con bọ đang bị khoá từ PlayerData.
 
 ## C3: Yêu cầu và thông báo giữa hai phía
 
@@ -182,7 +183,7 @@ Máy người chơi gửi yêu cầu và nhận `Result`. Người gửi do Robl
 | `profile.retry` | không có | không có; `busy` nếu không ở trạng thái tải lỗi | 1 | U1 |
 | `test.add` | không có | Số xu mới, sau khi cộng bằng `addCoins` | 5 | U1; U2 gỡ |
 | `catch.swing` | `wildId` | `{ hit: boolean, beetleId: string? }` | 5 | U2 |
-| `home.goTo` | không có | không có | 1 | U3 |
+| `home.goTo` | không có | không có; từ chối bằng `busy`, `notFound` (chưa có nhà), `notReady` (không có nhân vật) | 1 | U3 |
 | `shelf.place` | `beetleId`, `shelf` | không có | 5 | U3 |
 | `shelf.store` | `beetleId` | không có | 5 | U3 |
 | `beetle.feed` | `beetleId`, `foodId` | `{ level: number }` | 5 | U3 |
@@ -305,6 +306,9 @@ shelfCoins: (shelved: { Beetle }, seconds: number, remainder: number) -> (number
 duelReward: (outcome: "win" | "lose" | "draw") -> { coins: number, xp: number } -- U4 thêm
 rewardsLeft: (records: { RewardedDuel }, opponentUserId: number, now: number) -> number -- U4 thêm
 gainedXp: (baseXp: number, hasDoubleXp: boolean) -> number -- U3 viết, đã tính sẵn hệ số x2
+coinsPerMinute: (beetle: Beetle) -> number -- U3; xu một con trên kệ sinh ra mỗi phút
+releaseCoins: (beetle: Beetle) -> number -- U3; xu nhận khi thả
+sizeOf: (level: number) -> number -- U3; cỡ khi dựng bọ, 1 ở cấp 1
 addLuck: (secondsLeft: number, seconds: number) -> number -- U5 thêm
 ```
 
@@ -354,10 +358,14 @@ Workspace:
       Spawn: Part, nơi người chơi đứng khi về nhà
       Shelves: Part tên "1" tới "12"; kệ 7 tới 12 bị ẩn khi chưa có vé
       Decor: Part tên "1" tới "8"
+      Base: Part nền, để biết ai đang đứng trong nhà
+      Sign: Part, bảng ghi tên chủ
   SpawnLocation:           # U1, chỗ đứng khi nhà chưa được cấp
 ReplicatedStorage:
   BeetleModels:            # U2 đặt hình tạm, U6 thay bằng mô hình thật
     tên trùng với modelName trong BeetleData
+  DecorModels:             # U3 đặt hình tạm, U6 thay
+    tên trùng với mã món trang trí
 ```
 
 Script trong file `.rbxl` do Rojo tạo ra; không sửa bằng tay.

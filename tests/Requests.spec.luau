@@ -54,6 +54,57 @@ return {
 		Check.equal(admitted, 5)
 	end,
 
+	["the U3 requests have the agreed content and limits"] = function()
+		local expected: { [string]: Requests.Rule } = {
+			["home.goTo"] = { fields = {}, perSecond = 1 },
+			["shelf.place"] = { fields = { beetleId = "string", shelf = "number" }, perSecond = 5 },
+			["shelf.store"] = { fields = { beetleId = "string" }, perSecond = 5 },
+			["beetle.feed"] = { fields = { beetleId = "string", foodId = "string" }, perSecond = 5 },
+			["beetle.release"] = { fields = { beetleId = "string" }, perSecond = 5 },
+			["coins.buy"] = { fields = { kind = "string", itemId = "string" }, perSecond = 5 },
+			["racket.use"] = { fields = { itemId = "string" }, perSecond = 5 },
+			["skin.use"] = { fields = { itemId = "string?" }, perSecond = 5 },
+			["decor.place"] = { fields = { slot = "number", cosmeticId = "string" }, perSecond = 5 },
+			["decor.clear"] = { fields = { slot = "number" }, perSecond = 5 },
+		}
+		for name, rule in expected do
+			Check.equal(Requests.rules[name], rule, name)
+		end
+	end,
+
+	["BR2.5 no U3 request can name a player, a home, a price, an amount or a level"] = function()
+		local payloads: { [string]: any } = {
+			["shelf.place"] = { beetleId = "b1", shelf = 1 },
+			["beetle.feed"] = { beetleId = "b1", foodId = "small" },
+			["coins.buy"] = { kind = "racket", itemId = "iron" },
+			["decor.place"] = { slot = 1, cosmeticId = "lantern" },
+		}
+		for name, payload in payloads do
+			Check.equal(Requests.reject(Requests.newLimiter(), name, payload, 0), nil, name)
+			for _, extra in { "userId", "homeNumber", "price", "coins", "amount", "level" } do
+				local changed = table.clone(payload)
+				changed[extra] = 1
+				Check.equal(
+					Requests.reject(Requests.newLimiter(), name, changed, 0),
+					"badRequest",
+					`{name} with {extra}`
+				)
+			end
+		end
+	end,
+
+	["BR6.2 skin.use may leave its item out, but not send another type"] = function()
+		Check.equal(Requests.reject(Requests.newLimiter(), "skin.use", {}, 0), nil)
+		Check.equal(Requests.reject(Requests.newLimiter(), "skin.use", { itemId = "gold" }, 0), nil)
+		Check.equal(Requests.reject(Requests.newLimiter(), "skin.use", { itemId = 5 }, 0), "badRequest")
+		Check.equal(Requests.reject(Requests.newLimiter(), "skin.use", nil, 0), "badRequest")
+	end,
+
+	["NFR4 going home is allowed once a second"] = function()
+		local limiter = Requests.newLimiter()
+		Check.equal(countAdmitted(limiter, "home.goTo", 10, 0), 1)
+	end,
+
 	["the U1 test request is gone"] = function()
 		Check.equal(Requests.reject(Requests.newLimiter(), "test.add", nil, 0), "badRequest")
 	end,

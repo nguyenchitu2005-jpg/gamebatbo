@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
+local HomeWorld = require("./HomeWorld")
 local Interface = require("./Interface")
 local Network = require("./Network")
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
@@ -241,17 +242,38 @@ local function showCaught(speciesId: string)
 		add(Interface.rarityTag(species.tierId), 3)
 		local bagLabel = Interface.label("")
 		add(bagLabel, 4)
-		local nextButton =
-			Interface.button({ textKey = "catch.next", style = "primary", onPress = Interface.closePanel })
-		add(nextButton, 5)
+		local row = Instance.new("Frame")
+		row.Name = "Buttons"
+		row.AutomaticSize = Enum.AutomaticSize.XY
+		row.BackgroundTransparency = 1
+		add(row, 5)
+		local rowList = Instance.new("UIListLayout")
+		rowList.FillDirection = Enum.FillDirection.Horizontal
+		rowList.Padding = UDim.new(0, Theme.gap)
+		rowList.SortOrder = Enum.SortOrder.LayoutOrder
+		rowList.Parent = row
+		local function newButton(order: number, textKey: string, style: "primary" | "normal", onPress: () -> ())
+			local button = Interface.button({ textKey = textKey, style = style, onPress = onPress })
+			button.LayoutOrder = order
+			button.Parent = row
+			return button
+		end
+		-- Two of each, one shown: a full bag makes [Go home] the main button (M3).
+		local nextButton = newButton(1, "catch.next", "primary", Interface.closePanel)
+		local fullButton = newButton(2, "bag.full", "normal", function() end)
+		fullButton.Interactable = false
+		local homeButton = newButton(3, "home.goTo", "normal", HomeWorld.goHome)
+		local mainHomeButton = newButton(4, "home.goTo", "primary", HomeWorld.goHome)
 
 		local function refresh()
 			local used, capacity = bagState()
 			local isFull = used >= capacity
 			bagLabel.Text =
 				Strings.text(if isFull then "catch.bagNowFull" else "catch.bag", { used = used, capacity = capacity })
-			nextButton.Text = Strings.text(if isFull then "bag.full" else "catch.next")
-			nextButton.Interactable = not isFull
+			nextButton.Visible = not isFull
+			homeButton.Visible = not isFull
+			fullButton.Visible = isFull
+			mainHomeButton.Visible = isFull
 		end
 		refreshCaught = refresh
 		refresh()

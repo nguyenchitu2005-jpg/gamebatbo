@@ -81,8 +81,18 @@ return {
 			bamboo = { vi = "Vợt tre", en = "Bamboo Net" },
 			iron = { vi = "Vợt sắt", en = "Iron Net" },
 			silver = { vi = "Vợt bạc", en = "Silver Net" },
+			small = { vi = "Nhỏ", en = "Small" },
+			medium = { vi = "Vừa", en = "Medium" },
+			large = { vi = "Lớn", en = "Large" },
+			lantern = { vi = "Đèn lồng", en = "Lantern" },
+			bench = { vi = "Ghế gỗ", en = "Wooden Bench" },
+			plant = { vi = "Chậu cây", en = "Potted Plant" },
+			rug = { vi = "Thảm lá", en = "Leaf Rug" },
+			well = { vi = "Giếng đá", en = "Stone Well" },
 		}
-		for _, catalogue in { BeetleData.tiers, BeetleData.species, BeetleData.rackets } :: { any } do
+		local catalogues: { any } =
+			{ BeetleData.tiers, BeetleData.species, BeetleData.rackets, BeetleData.foods, BeetleData.cosmetics }
+		for _, catalogue in catalogues do
 			for id, entry in catalogue do
 				assert(names[id], `{id} is not in the design`)
 				Check.equal(Strings.entries[entry.nameKey], names[id], id)
@@ -111,6 +121,46 @@ return {
 		for key, entry in expected do
 			Check.equal(Strings.entries[key], entry, key)
 		end
+	end,
+
+	["BR5.2 BR7.1 the texts of M5, M6 and the home screens from the design"] = function()
+		local expected = {
+			["level.up"] = { vi = "Lên cấp {level}!", en = "Level {level}!" },
+			["release.body"] = {
+				vi = "Bạn nhận {coins} xu. Không lấy lại được.",
+				en = "You get {coins} coins. This can't be undone.",
+			},
+			["feed.maxLevel"] = { vi = "Cấp tối đa", en = "Max level" },
+			["coins.short"] = { vi = "Thiếu {coins} xu", en = "{coins} coins short" },
+			["home.goHomeToShelve"] = { vi = "Về nhà để đặt lên kệ", en = "Go home to put it on a shelf" },
+			["home.releaseHint"] = {
+				vi = "Cất vào túi trước nếu muốn thả",
+				en = "Put it in your bag first to let it go",
+			},
+			["beetle.inDuel"] = { vi = "Đang đấu", en = "In a duel" },
+			["shop.rarityNote"] = {
+				vi = "Vợt không đổi tỉ lệ gặp bọ hiếm",
+				en = "Nets don't change the odds of rare beetles",
+			},
+			["cosmetics.noSkins"] = { vi = "Chưa có món nào", en = "Nothing here yet" },
+			["placing.none"] = { vi = "Chưa có đồ trang trí", en = "No decorations yet" },
+		}
+		for key, entry in expected do
+			Check.equal(Strings.entries[key], entry, key)
+		end
+	end,
+
+	["BR5.2 the question before letting go names the beetle and the coins"] = function()
+		local beetle = Strings.textIn("vi", "beetle.describe", { name = "Vòi voi", tier = "Khá ★★", level = 3 })
+		Check.equal(beetle, "Vòi voi, Khá ★★, Cấp 3")
+		Check.equal(
+			Strings.textIn("vi", "release.title", { beetle = beetle }),
+			"Thả bọ này?\nVòi voi, Khá ★★, Cấp 3"
+		)
+		Check.equal(
+			Strings.textIn("vi", "release.body", { coins = 15 }),
+			"Bạn nhận 15 xu. Không lấy lại được."
+		)
 	end,
 
 	["BR4.1 only locales starting with vi get Vietnamese"] = function()

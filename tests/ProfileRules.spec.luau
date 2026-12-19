@@ -3,6 +3,7 @@
 local BeetleData = require("../src/shared/BeetleData")
 local Check = require("./Check")
 local ProfileRules = require("../src/shared/ProfileRules")
+local Spawn = require("../src/shared/Spawn")
 
 -- Every field set to something other than its default.
 local function fullProfile(): any
@@ -48,8 +49,103 @@ local REJECTIONS: { [string]: { { arguments: { any }, reason: string } } } = {
 		{ arguments = { "dragon" }, reason = "notFound" },
 		{ arguments = {}, reason = "notFound" },
 	},
+	placeBeetle = {
+		{ arguments = { "b99", 1 }, reason = "notFound" },
+		{ arguments = { "7", 0 }, reason = "noSuchShelf" },
+		{ arguments = { "7", 7 }, reason = "noSuchShelf" },
+		{ arguments = { "7", 1.5 }, reason = "noSuchShelf" },
+		{ arguments = { "7", 0 / 0 }, reason = "noSuchShelf" },
+		{ arguments = { "7", 1, "7" }, reason = "busy" },
+	},
+	storeBeetle = {
+		{ arguments = { "b99" }, reason = "notFound" },
+		{ arguments = { "7", "7" }, reason = "busy" },
+	},
+	feed = {
+		{ arguments = { "b99", "small" }, reason = "notFound" },
+		{ arguments = { "7", "cake" }, reason = "notFound" },
+		{ arguments = { "7", "small", "7" }, reason = "busy" },
+		{ arguments = { "7", "large" }, reason = "notEnoughCoins" },
+	},
+	release = {
+		{ arguments = { "b99" }, reason = "notFound" },
+		{ arguments = { "7", "7" }, reason = "busy" },
+		{ arguments = { "7" }, reason = "shelfTaken" },
+	},
+	buyRacket = {
+		{ arguments = { "gold" }, reason = "notFound" },
+		{ arguments = { "wood" }, reason = "notFound" },
+		{ arguments = { "bamboo" }, reason = "alreadyOwned" },
+		{ arguments = { "iron" }, reason = "notEnoughCoins" },
+	},
+	buyCosmetic = {
+		{ arguments = { "gold" }, reason = "notFound" },
+		{ arguments = { "bamboo" }, reason = "notFound" },
+		{ arguments = { "lantern" }, reason = "alreadyOwned" },
+		{ arguments = { "bench" }, reason = "notEnoughCoins" },
+	},
+	useRacket = {
+		{ arguments = { "iron" }, reason = "notOwner" },
+		{ arguments = { "gold" }, reason = "notOwner" },
+	},
+	useSkin = {
+		{ arguments = { "lantern" }, reason = "notOwner" },
+		{ arguments = { "gold" }, reason = "notOwner" },
+	},
+	placeDecor = {
+		{ arguments = { 0, "lantern" }, reason = "badRequest" },
+		{ arguments = { 9, "lantern" }, reason = "badRequest" },
+		{ arguments = { 1.5, "lantern" }, reason = "badRequest" },
+		{ arguments = { 0 / 0, "lantern" }, reason = "badRequest" },
+		{ arguments = { "2", "lantern" }, reason = "badRequest" },
+		{ arguments = { 2, "bench" }, reason = "notOwner" },
+		{ arguments = { 2, "bamboo" }, reason = "notOwner" },
+	},
+	clearDecor = {
+		{ arguments = { 0 }, reason = "badRequest" },
+		{ arguments = { 9 }, reason = "badRequest" },
+		{ arguments = { 1.5 }, reason = "badRequest" },
+	},
 }
-local NEVER_REJECTS = { newProfile = true, upgrade = true, toClient = true, bagUsage = true }
+local NEVER_REJECTS = {
+	newProfile = true,
+	upgrade = true,
+	toClient = true,
+	bagUsage = true,
+	shelfUsage = true,
+	earnShelfCoins = true,
+	ownsCosmetic = true,
+}
+
+local function feed(profile: any, beetleId: string, foodId: string): any
+	return ProfileRules.feed(profile, beetleId, foodId)
+end
+
+-- Beetle a in the bag, beetle b on shelf 1, and `extra` more beetles in the bag.
+local function homeProfile(extra: number): any
+	local profile = ProfileRules.newProfile()
+	profile.coins = 1000
+	profile.beetles.a = { speciesId = "stag", level = 1, xp = 0 }
+	profile.beetles.b = { speciesId = "ladybird", level = 1, xp = 0, shelf = 1 }
+	for index = 1, extra do
+		profile.beetles[`x{index}`] = { speciesId = "ladybird", level = 1, xp = 0 }
+	end
+	return profile
+end
+
+local function shelfOf(profile: any): { [string]: number }
+	local shelves = {}
+	for beetleId, beetle in profile.beetles do
+		if beetle.shelf then
+			shelves[beetleId] = beetle.shelf
+		end
+	end
+	return shelves
+end
+
+local function place(profile: any, beetleId: string, shelf: number, locked: string?)
+	Check.equal(ProfileRules.placeBeetle(profile, beetleId, shelf, locked), { ok = true }, `{beetleId} on {shelf}`)
+end
 
 -- A new profile that caught `count` beetles.
 local function profileWith(count: number): any
@@ -229,6 +325,314 @@ return {
 
 	["BR4.1 the client counts its own copy the same way"] = function()
 		Check.equal(usage(ProfileRules.toClient(profileWith(3))), { 3, 30 })
+	end,
+
+	["BR2.2 shelf table row 1: from the bag onto an empty shelf"] = function()
+		local profile = homeProfile(0)
+		profile.beetles.b.shelf = nil
+		place(profile, "a", 1)
+		Check.equal(shelfOf(profile), { a = 1 })
+	end,
+
+	["BR2.1 shelf table row 2: to another shelf, the old one is left empty"] = function()
+		local profile = homeProfile(0)
+		profile.beetles.b.shelf = nil
+		profile.beetles.a.shelf = 1
+		place(profile, "a", 2)
+		Check.equal(shelfOf(profile), { a = 2 })
+	end,
+
+	["BR2.2 shelf table row 3: onto a taken shelf from a full bag, the two swap"] = function()
+		local profile = homeProfile(29)
+		Check.equal(usage(profile), { 30, 30 })
+		place(profile, "a", 1)
+		Check.equal(shelfOf(profile), { a = 1 })
+		Check.equal(usage(profile), { 30, 30 })
+	end,
+
+	["BR2.2 shelf table row 4: from one taken shelf to another, the two swap"] = function()
+		local profile = homeProfile(0)
+		profile.beetles.a.shelf = 1
+		profile.beetles.b.shelf = 2
+		place(profile, "a", 2)
+		Check.equal(shelfOf(profile), { a = 2, b = 1 })
+	end,
+
+	["BR2.4 shelf table row 5: storing into a full bag is refused"] = function()
+		local profile = homeProfile(29)
+		profile.beetles.a.shelf = 2
+		Check.equal(usage(profile), { 29, 30 })
+		profile.beetles.x30 = { speciesId = "ladybird", level = 1, xp = 0 }
+		Check.rejects(profile, "bagFull", function(target)
+			return ProfileRules.storeBeetle(target, "a")
+		end, "storing a")
+	end,
+
+	["BR2.4 storing moves a beetle into the bag, and one already there stays"] = function()
+		local profile = homeProfile(0)
+		Check.equal(ProfileRules.storeBeetle(profile, "b"), { ok = true })
+		Check.equal(shelfOf(profile), {})
+		local before = Check.copy(profile)
+		Check.equal(ProfileRules.storeBeetle(profile, "a"), { ok = true })
+		Check.equal(profile, before)
+	end,
+
+	["BR2.2 placing a beetle on its own shelf changes nothing"] = function()
+		local profile = homeProfile(0)
+		local before = Check.copy(profile)
+		place(profile, "b", 1)
+		Check.equal(profile, before)
+	end,
+
+	["BR2.3 six shelves, or twelve with the pass"] = function()
+		local profile = homeProfile(0)
+		Check.equal({ ProfileRules.shelfUsage(profile) }, { 1, 6 })
+		place(profile, "a", 6)
+		Check.rejects(profile, "noSuchShelf", function(target)
+			return ProfileRules.placeBeetle(target, "a", 7)
+		end, "shelf 7")
+		profile.ownedPasses.extraSpace = true
+		Check.equal({ ProfileRules.shelfUsage(profile) }, { 2, 12 })
+		place(profile, "a", 12)
+		Check.rejects(profile, "noSuchShelf", function(target)
+			return ProfileRules.placeBeetle(target, "a", 13)
+		end, "shelf 13")
+	end,
+
+	["BR5.3 a locked beetle cannot be moved, nor be swapped out of its shelf"] = function()
+		local profile = homeProfile(0)
+		Check.rejects(profile, "busy", function(target)
+			return ProfileRules.placeBeetle(target, "a", 1, "b")
+		end, "a swap that moves the locked b")
+		Check.rejects(profile, "busy", function(target)
+			return ProfileRules.storeBeetle(target, "b", "b")
+		end, "storing the locked b")
+		place(profile, "a", 2, "b")
+		Check.equal(shelfOf(profile), { a = 2, b = 1 })
+	end,
+
+	["BR2.5 a beetle that is not in this profile is not found"] = function()
+		local profile = homeProfile(0)
+		Check.rejects(profile, "notFound", function(target)
+			return ProfileRules.placeBeetle(target, "b2", 2)
+		end, "placing another player's beetle")
+		Check.rejects(profile, "notFound", function(target)
+			return ProfileRules.storeBeetle(target, "b2")
+		end, "storing another player's beetle")
+	end,
+
+	["AC3.2.5 36 beetles without the pass and 92 with it"] = function()
+		for _, hasPass in { false, true } do
+			local profile = ProfileRules.newProfile()
+			profile.ownedPasses.extraSpace = hasPass or nil
+			local _, shelves = ProfileRules.shelfUsage(profile)
+			local _, bag = ProfileRules.bagUsage(profile)
+			for shelf = 1, shelves do
+				local beetleId = (ProfileRules.addBeetle(profile, "stag") :: any).value
+				place(profile, beetleId, shelf)
+			end
+			for _ = 1, bag do
+				assert(ProfileRules.addBeetle(profile, "stag").ok, "the bag must have room")
+			end
+			Check.equal(ProfileRules.addBeetle(profile, "stag"), { ok = false, reason = "bagFull" })
+			Check.rejects(profile, "noSuchShelf", function(target)
+				return ProfileRules.placeBeetle(target, "b1", shelves + 1)
+			end, "one shelf more")
+			local count = 0
+			for _ in profile.beetles do
+				count += 1
+			end
+			Check.equal(count, if hasPass then 92 else 36)
+		end
+	end,
+
+	["BR3.1 shelves pay their coins and keep the fraction"] = function()
+		local profile = homeProfile(0) -- one common beetle on a shelf: 2 coins a minute
+		Check.equal(ProfileRules.earnShelfCoins(profile, 10), 0)
+		Check.equal(profile.coins, 1000)
+		assert(math.abs(profile.coinRemainder - 1 / 3) < 1e-9, "a third of a coin must be kept")
+		Check.equal(ProfileRules.earnShelfCoins(profile, 20), 1)
+		Check.equal(profile.coins, 1001)
+		Check.equal(profile.coinRemainder, 0)
+	end,
+
+	["BR3.1 beetles in the bag earn nothing"] = function()
+		local profile = homeProfile(5)
+		profile.beetles.b.shelf = nil
+		Check.equal(ProfileRules.earnShelfCoins(profile, 30), 0)
+		Check.equal(profile.coinRemainder, 0)
+	end,
+
+	["BR3.2 a gap between ticks counts at most 30 seconds, and never backwards"] = function()
+		local profile = homeProfile(0)
+		profile.beetles.b.speciesId = "hercules" -- 10 coins a minute
+		Check.equal(ProfileRules.earnShelfCoins(profile, 3600), 5)
+		Check.equal(ProfileRules.earnShelfCoins(profile, -60), 0)
+		Check.equal(profile.coins, 1005)
+	end,
+
+	["BR3.1 shelf coins stop at the maximum"] = function()
+		local profile = homeProfile(0)
+		profile.coins = BeetleData.maxCoins
+		profile.beetles.b.speciesId = "hercules"
+		ProfileRules.earnShelfCoins(profile, 30)
+		Check.equal(profile.coins, BeetleData.maxCoins)
+	end,
+
+	["BR4.2 feeding takes the price and gives the experience in one go"] = function()
+		local profile = homeProfile(0)
+		profile.beetles.a.level = 3
+		profile.beetles.a.xp = 50
+		Check.equal(feed(profile, "a", "medium"), { ok = true, value = 4 })
+		Check.equal(profile.beetles.a, { speciesId = "stag", level = 4, xp = 0 })
+		Check.equal(profile.coins, 910)
+		Check.equal(feed(profile, "a", "small"), { ok = true, value = 4 })
+		Check.equal(profile.beetles.a.xp, 10)
+	end,
+
+	["BR4.2 a beetle on a shelf can be fed too"] = function()
+		local profile = homeProfile(0)
+		Check.equal(feed(profile, "b", "large"), { ok = true, value = 3 })
+		Check.equal(profile.beetles.b, { speciesId = "ladybird", level = 3, xp = 75, shelf = 1 })
+	end,
+
+	["BR4.3 the pass doubles the experience of food"] = function()
+		local profile = homeProfile(0)
+		profile.ownedPasses.doubleXp = true
+		feed(profile, "a", "small")
+		Check.equal(profile.beetles.a.xp, 20)
+	end,
+
+	["BR4.2 the checks come in order: found, not locked, below level 20, coins"] = function()
+		local profile = homeProfile(0)
+		profile.beetles.a.level = 20
+		profile.coins = 0
+		Check.rejects(profile, "busy", function(target)
+			return ProfileRules.feed(target, "a", "small", "a")
+		end, "locked at level 20 without coins")
+		Check.rejects(profile, "maxLevel", function(target)
+			return ProfileRules.feed(target, "a", "small")
+		end, "level 20 without coins")
+	end,
+
+	["FR4.5 coins never go below zero, however often one feeds"] = function()
+		local profile = homeProfile(0)
+		profile.coins = 100
+		Check.equal(feed(profile, "a", "medium").ok, true)
+		Check.equal(profile.coins, 10)
+		Check.rejects(profile, "notEnoughCoins", function(target)
+			return ProfileRules.feed(target, "a", "small")
+		end, "10 coins for food of 20")
+		profile.coins = 20
+		Check.equal(feed(profile, "a", "small").ok, true)
+		Check.equal(profile.coins, 0)
+	end,
+
+	["BR5.1 releasing from the bag removes the beetle and pays once"] = function()
+		local profile = homeProfile(0)
+		profile.beetles.a.speciesId = "weevil"
+		profile.beetles.a.level = 3
+		Check.equal(ProfileRules.release(profile, "a"), { ok = true, value = 15 })
+		Check.equal(profile.beetles.a, nil)
+		Check.equal(profile.coins, 1015)
+		Check.rejects(profile, "notFound", function(target)
+			return ProfileRules.release(target, "a")
+		end, "the same beetle again")
+	end,
+
+	["BR5.1 a beetle of a newer version is never released"] = function()
+		local profile = homeProfile(0)
+		profile.beetles.a.speciesId = "dragon"
+		Check.rejects(profile, "notFound", function(target)
+			return ProfileRules.release(target, "a")
+		end, "an unknown species")
+	end,
+
+	["BR6.1 buying twice in a row takes the coins once"] = function()
+		local profile = homeProfile(0)
+		profile.coins = 2500
+		Check.equal(ProfileRules.buyRacket(profile, "iron"), { ok = true })
+		Check.equal(ProfileRules.buyRacket(profile, "iron"), { ok = false, reason = "alreadyOwned" })
+		Check.equal(profile.coins, 500)
+		Check.equal(profile.ownedRackets, { wood = true, iron = true })
+		Check.equal(profile.activeRacket, "wood", "buying does not switch")
+		Check.equal(ProfileRules.buyCosmetic(profile, "bench"), { ok = true })
+		Check.equal(ProfileRules.buyCosmetic(profile, "bench"), { ok = false, reason = "alreadyOwned" })
+		Check.equal(profile.coins, 0)
+		Check.equal(profile.ownedCosmetics, { bench = true })
+		Check.equal(ProfileRules.buyCosmetic(profile, "lantern"), { ok = false, reason = "notEnoughCoins" })
+	end,
+
+	["BR6.2 only one racket is used at a time, and only an owned one"] = function()
+		local profile = homeProfile(0)
+		profile.coins = 300
+		ProfileRules.buyRacket(profile, "bamboo")
+		Check.equal(ProfileRules.useRacket(profile, "bamboo"), { ok = true })
+		Check.equal(profile.activeRacket, "bamboo")
+		Check.equal(ProfileRules.useRacket(profile, "wood"), { ok = true })
+		Check.equal(profile.activeRacket, "wood")
+	end,
+
+	["BR6.5 AC3.7.7 every racket widens every tier, at most 115 percent, rarer still narrower"] = function()
+		local profile = homeProfile(0)
+		profile.coins = 10300
+		for _, racketId in { "wood", "bamboo", "iron", "silver" } do
+			if racketId ~= "wood" then
+				Check.equal(ProfileRules.buyRacket(profile, racketId), { ok = true }, racketId)
+			end
+			ProfileRules.useRacket(profile, racketId)
+			local previous = math.huge
+			for _, tierId in BeetleData.tierOrder do
+				local left, right = Spawn.hitZone(tierId, profile.activeRacket)
+				local base = BeetleData.tiers[tierId].hitZoneWidth
+				assert(right - left >= base - 1e-9, `{tierId} with {racketId} must not be narrower`)
+				assert(right - left <= base * 1.15 + 1e-9, `{tierId} with {racketId} must stay within 115%`)
+				assert(right - left < previous, `{tierId} with {racketId} must be narrower than the tier before`)
+				previous = right - left
+			end
+		end
+		Check.equal(profile.coins, 0)
+	end,
+
+	["BR6.2 skin.use takes no decoration, and an empty id goes back to the plain net"] = function()
+		local profile = homeProfile(0)
+		profile.ownedCosmetics.lantern = true
+		profile.activeRacketSkin = "gold"
+		Check.rejects(profile, "notOwner", function(target)
+			return ProfileRules.useSkin(target, "lantern")
+		end, "a decoration as a skin")
+		Check.equal(ProfileRules.useSkin(profile, nil), { ok = true })
+		Check.equal(profile.activeRacketSkin, nil)
+	end,
+
+	["BR6.3 a decoration is in one place at most, and the one it replaces is unplaced"] = function()
+		local profile = homeProfile(0)
+		profile.ownedCosmetics = { lantern = true, bench = true }
+		Check.equal(ProfileRules.placeDecor(profile, 1, "lantern"), { ok = true })
+		Check.equal(ProfileRules.placeDecor(profile, 8, "lantern"), { ok = true })
+		Check.equal(profile.decorSlots, { ["8"] = "lantern" })
+		Check.equal(ProfileRules.placeDecor(profile, 8, "bench"), { ok = true })
+		Check.equal(profile.decorSlots, { ["8"] = "bench" })
+	end,
+
+	["BR6.4 clearing a place keeps the decoration, and an empty place stays empty"] = function()
+		local profile = homeProfile(0)
+		profile.ownedCosmetics = { lantern = true }
+		ProfileRules.placeDecor(profile, 3, "lantern")
+		Check.equal(ProfileRules.clearDecor(profile, 3), { ok = true })
+		Check.equal(profile.decorSlots, {})
+		Check.equal(profile.ownedCosmetics, { lantern = true })
+		Check.equal(ProfileRules.clearDecor(profile, 3), { ok = true })
+		Check.equal(profile.decorSlots, {})
+	end,
+
+	["ownsCosmetic answers from the coins bought, for the server and the client copy"] = function()
+		local profile = homeProfile(0)
+		profile.ownedCosmetics.lantern = true
+		Check.equal(ProfileRules.ownsCosmetic(profile, "lantern"), true)
+		Check.equal(ProfileRules.ownsCosmetic(profile, "bench"), false)
+		Check.equal(ProfileRules.ownsCosmetic(profile, "dragon"), false)
+		Check.equal(ProfileRules.ownsCosmetic(ProfileRules.toClient(profile), "lantern"), true)
 	end,
 
 	["BeetleData holds the capacities and cannot be changed"] = function()

@@ -4,7 +4,7 @@
 
 local Types = require("./Types")
 
-export type FieldType = "string" | "number" | "boolean"
+export type FieldType = "string" | "number" | "boolean" | "string?" -- "string?" may be left out
 export type Rule = { fields: { [string]: FieldType }, perSecond: number }
 
 -- The times of the latest requests of one player, oldest first, at most as many as the limit.
@@ -20,6 +20,17 @@ Requests.rules = {
 	["profile.get"] = { fields = {}, perSecond = 2 },
 	["profile.retry"] = { fields = {}, perSecond = 1 },
 	["catch.swing"] = { fields = { wildId = "string" }, perSecond = 5 },
+	-- U3. None names another player or home, and none carries a price, an amount or a level (BR2.5).
+	["home.goTo"] = { fields = {}, perSecond = 1 },
+	["shelf.place"] = { fields = { beetleId = "string", shelf = "number" }, perSecond = 5 },
+	["shelf.store"] = { fields = { beetleId = "string" }, perSecond = 5 },
+	["beetle.feed"] = { fields = { beetleId = "string", foodId = "string" }, perSecond = 5 },
+	["beetle.release"] = { fields = { beetleId = "string" }, perSecond = 5 },
+	["coins.buy"] = { fields = { kind = "string", itemId = "string" }, perSecond = 5 },
+	["racket.use"] = { fields = { itemId = "string" }, perSecond = 5 },
+	["skin.use"] = { fields = { itemId = "string?" }, perSecond = 5 },
+	["decor.place"] = { fields = { slot = "number", cosmeticId = "string" }, perSecond = 5 },
+	["decor.clear"] = { fields = { slot = "number" }, perSecond = 5 },
 } :: { [string]: Rule }
 
 -- One per player.
@@ -38,6 +49,9 @@ local function isTooFast(times: { number }, perSecond: number, now: number): boo
 end
 
 local function isValid(value: unknown, fieldType: FieldType): boolean
+	if fieldType == "string?" then
+		return value == nil or isValid(value, "string")
+	end
 	if type(value) ~= fieldType then
 		return false
 	end

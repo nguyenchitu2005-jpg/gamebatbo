@@ -37,7 +37,9 @@ return {
 	end,
 
 	["the key of every entry is its own id, and a model is named after its species"] = function()
-		for _, catalogue in { BeetleData.tiers, BeetleData.species, BeetleData.rackets } :: { any } do
+		local catalogues: { any } =
+			{ BeetleData.tiers, BeetleData.species, BeetleData.rackets, BeetleData.foods, BeetleData.cosmetics }
+		for _, catalogue in catalogues do
 			for id, entry in catalogue do
 				Check.equal(entry.id, id)
 			end
@@ -90,6 +92,54 @@ return {
 			iron = { price = 2000, bonus = 0.1 },
 			silver = { price = 8000, bonus = 0.15 },
 		})
+	end,
+
+	["BR4.2 the three foods have the agreed prices and experience"] = function()
+		local foods = {}
+		for id, food in BeetleData.foods do
+			foods[id] = { price = food.coinPrice, xp = food.xp }
+		end
+		Check.equal(foods, {
+			small = { price = 20, xp = 10 },
+			medium = { price = 90, xp = 50 },
+			large = { price = 320, xp = 200 },
+		})
+	end,
+
+	["BR6.1 the five decorations have the agreed coin prices"] = function()
+		local prices = {}
+		for id, cosmetic in BeetleData.cosmetics do
+			Check.equal(cosmetic.kind, "decor", id)
+			prices[id] = cosmetic.coinPrice
+		end
+		Check.equal(prices, { lantern = 300, bench = 500, plant = 800, rug = 1200, well = 2500 })
+	end,
+
+	["a cosmetic is sold for coins or for Robux, never both"] = function()
+		for id, cosmetic in BeetleData.cosmetics do
+			assert((cosmetic.coinPrice == nil) ~= (cosmetic.productKey == nil), `{id} needs exactly one way to buy it`)
+		end
+	end,
+
+	["BR4.1 BR4.4 a beetle grows to level 20, 25 experience per step, 3 percent per level"] = function()
+		Check.equal(BeetleData.growth, { maxLevel = 20, xpPerLevel = 25, sizePerLevel = 0.03 })
+	end,
+
+	["BR3.1 BR3.2 BR5.1 the coin numbers of shelves and of letting go"] = function()
+		Check.equal(BeetleData.shelfIncome, {
+			coinsPerMinute = { common = 2, uncommon = 3, rare = 4, epic = 6, legendary = 10 },
+			perLevel = 0.1,
+			tickSeconds = 10,
+			maxTickSeconds = 30,
+		})
+		Check.equal(BeetleData.releaseIncome, {
+			coins = { common = 5, uncommon = 10, rare = 20, epic = 40, legendary = 100 },
+			perLevel = 0.25,
+		})
+	end,
+
+	["BR6.3 a home has 8 places for decorations"] = function()
+		Check.equal(BeetleData.decorSlotCount, 8)
 	end,
 
 	["nothing in the catalogue can be changed"] = function()

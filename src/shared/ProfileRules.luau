@@ -3,6 +3,7 @@
 -- changes anything, so a rejected operation leaves the profile exactly as it was.
 
 local BeetleData = require("./BeetleData")
+local Progression = require("./Progression")
 local Types = require("./Types")
 local frozenCopy = require("./FrozenCopy")
 
@@ -112,6 +113,231 @@ function ProfileRules.addBeetle(profile: Types.Profile, speciesId: string): Type
 	profile.nextBeetleNumber += 1
 	profile.beetles[beetleId] = { speciesId = speciesId, level = 1, xp = 0 }
 	return { ok = true, value = beetleId }
+end
+
+-- How many shelves hold a beetle and how many there are. Takes the server's profile or the client's copy.
+function ProfileRules.shelfUsage(
+	profile: { beetles: { [string]: Types.Beetle }, ownedPasses: { [string]: boolean } }
+): (number, number)
+	local used = 0
+	for _, beetle in profile.beetles do
+		if beetle.shelf ~= nil then
+			used += 1
+		end
+	end
+	local count = BeetleData.shelfCount
+	return used, if profile.ownedPasses.extraSpace then count.withPass else count.base
+end
+
+-- `lockedBeetleId` is the beetle the player has in a duel right now, from PlayerData.activityOf (BR5.3).
+function ProfileRules.placeBeetle(
+	profile: Types.Profile,
+	beetleId: string,
+	shelf: number,
+	lockedBeetleId: string?
+): Types.Result<nil>
+	local beetle = profile.beetles[beetleId]
+	if not beetle then
+		return { ok = false, reason = "notFound" }
+	end
+	local _, shelfCount = ProfileRules.shelfUsage(profile)
+	if not isPositiveInteger(shelf) or shelf > shelfCount then
+		return { ok = false, reason = "noSuchShelf" }
+	end
+	local otherId: string? = nil
+	for id, candidate in profile.beetles do
+		if candidate.shelf == shelf then
+			otherId = id
+		end
+	end
+	if beetleId == lockedBeetleId or (otherId ~= nil and otherId == lockedBeetleId) then
+		return { ok = false, reason = "busy" }
+	end
+	-- The beetle on the target shelf takes the place this one leaves, the bag included (BR2.2).
+	if otherId then
+		profile.beetles[otherId].shelf = beetle.shelf
+	end
+	beetle.shelf = shelf
+	return { ok = true }
+end
+
+function ProfileRules.storeBeetle(profile: Types.Profile, beetleId: string, lockedBeetleId: string?): Types.Result<nil>
+	local beetle = profile.beetles[beetleId]
+	if not beetle then
+		return { ok = false, reason = "notFound" }
+	end
+	if beetleId == lockedBeetleId then
+		return { ok = false, reason = "busy" }
+	end
+	if beetle.shelf == nil then
+		return { ok = true }
+	end
+	local used, capacity = ProfileRules.bagUsage(profile)
+	if used >= capacity then
+		return { ok = false, reason = "bagFull" }
+	end
+	beetle.shelf = nil
+	return { ok = true }
+end
+
+-- Returns the new level. The checks come in the order of BR4.2.
+function ProfileRules.feed(
+	profile: Types.Profile,
+	beetleId: string,
+	foodId: string,
+	lockedBeetleId: string?
+): Types.Result<number>
+	local beetle = profile.beetles[beetleId]
+	local food = BeetleData.foods[foodId]
+	if not beetle or not food then
+		return { ok = false, reason = "notFound" }
+	end
+	if beetleId == lockedBeetleId then
+		return { ok = false, reason = "busy" }
+	end
+	if not Progression.xpToNext(beetle.level) then
+		return { ok = false, reason = "maxLevel" }
+	end
+	local spent = ProfileRules.spendCoins(profile, food.coinPrice)
+	if not spent.ok then
+		return spent
+	end
+	local gained = Progression.gainedXp(food.xp, profile.ownedPasses.doubleXp == true)
+	beetle.level, beetle.xp = Progression.addXp(beetle.level, beetle.xp, gained)
+	return { ok = true, value = beetle.level }
+end
+
+-- Lets a beetle from the bag go and returns the coins paid for it (BR5.1). A species this version does
+-- not know is never deleted.
+function ProfileRules.release(profile: Types.Profile, beetleId: string, lockedBeetleId: string?): Types.Result<number>
+	local beetle = profile.beetles[beetleId]
+	if not beetle or not BeetleData.species[beetle.speciesId] then
+		return { ok = false, reason = "notFound" }
+	end
+	if beetleId == lockedBeetleId then
+		return { ok = false, reason = "busy" }
+	end
+	if beetle.shelf ~= nil then
+		return { ok = false, reason = "shelfTaken" }
+	end
+	local coins = Progression.releaseCoins(beetle)
+	profile.beetles[beetleId] = nil
+	if coins > 0 then
+		ProfileRules.addCoins(profile, coins)
+	end
+	return { ok = true, value = coins }
+end
+
+-- True when the player has the cosmetic: bought for coins, or through its Robux pass. Takes the server's
+-- profile or the client's copy.
+function ProfileRules.ownsCosmetic(
+	profile: { ownedCosmetics: { [string]: boolean }, ownedPasses: { [string]: boolean } },
+	cosmeticId: string
+): boolean
+	if profile.ownedCosmetics[cosmeticId] then
+		return true
+	end
+	local cosmetic = BeetleData.cosmetics[cosmeticId]
+	return cosmetic ~= nil and cosmetic.productKey ~= nil and profile.ownedPasses[cosmetic.productKey] == true
+end
+
+-- What buying an item for coins checks, in the order of BR6.1. Items sold only for Robux are not found.
+local function buyForCoins(profile: Types.Profile, coinPrice: number?, isOwned: boolean): Types.Result<nil>
+	if not coinPrice then
+		return { ok = false, reason = "notFound" }
+	end
+	if isOwned then
+		return { ok = false, reason = "alreadyOwned" }
+	end
+	local spent = ProfileRules.spendCoins(profile, coinPrice)
+	return if spent.ok then { ok = true } else spent
+end
+
+-- Buying does not switch to the new racket (BR6.2).
+function ProfileRules.buyRacket(profile: Types.Profile, racketId: string): Types.Result<nil>
+	local racket = BeetleData.rackets[racketId]
+	local result = buyForCoins(profile, racket and racket.coinPrice, profile.ownedRackets[racketId] == true)
+	if result.ok then
+		profile.ownedRackets[racketId] = true
+	end
+	return result
+end
+
+function ProfileRules.buyCosmetic(profile: Types.Profile, cosmeticId: string): Types.Result<nil>
+	local cosmetic = BeetleData.cosmetics[cosmeticId]
+	local result = buyForCoins(profile, cosmetic and cosmetic.coinPrice, ProfileRules.ownsCosmetic(profile, cosmeticId))
+	if result.ok then
+		profile.ownedCosmetics[cosmeticId] = true
+	end
+	return result
+end
+
+function ProfileRules.useRacket(profile: Types.Profile, racketId: string): Types.Result<nil>
+	if not profile.ownedRackets[racketId] then
+		return { ok = false, reason = "notOwner" }
+	end
+	profile.activeRacket = racketId
+	return { ok = true }
+end
+
+-- Nil goes back to the plain net. Only a racket skin the player has can be used (BR6.2).
+function ProfileRules.useSkin(profile: Types.Profile, cosmeticId: string?): Types.Result<nil>
+	if cosmeticId ~= nil then
+		local cosmetic = BeetleData.cosmetics[cosmeticId]
+		if not cosmetic or cosmetic.kind ~= "racketSkin" or not ProfileRules.ownsCosmetic(profile, cosmeticId) then
+			return { ok = false, reason = "notOwner" }
+		end
+	end
+	profile.activeRacketSkin = cosmeticId
+	return { ok = true }
+end
+
+local function isDecorSlot(slot: unknown): boolean
+	return isPositiveInteger(slot) and (slot :: number) <= BeetleData.decorSlotCount
+end
+
+-- A decoration already placed elsewhere moves here; the one that was here is no longer placed (BR6.3).
+function ProfileRules.placeDecor(profile: Types.Profile, slot: number, cosmeticId: string): Types.Result<nil>
+	if not isDecorSlot(slot) then
+		return { ok = false, reason = "badRequest" }
+	end
+	local cosmetic = BeetleData.cosmetics[cosmeticId]
+	if not cosmetic or cosmetic.kind ~= "decor" or not ProfileRules.ownsCosmetic(profile, cosmeticId) then
+		return { ok = false, reason = "notOwner" }
+	end
+	for key, placedId in profile.decorSlots do
+		if placedId == cosmeticId then
+			profile.decorSlots[key] = nil
+		end
+	end
+	profile.decorSlots[tostring(slot)] = cosmeticId
+	return { ok = true }
+end
+
+-- The decoration stays owned (BR6.4).
+function ProfileRules.clearDecor(profile: Types.Profile, slot: number): Types.Result<nil>
+	if not isDecorSlot(slot) then
+		return { ok = false, reason = "badRequest" }
+	end
+	profile.decorSlots[tostring(slot)] = nil
+	return { ok = true }
+end
+
+-- Pays the shelves for the seconds since the last tick and returns the whole coins added (BR3.1, BR3.2).
+function ProfileRules.earnShelfCoins(profile: Types.Profile, seconds: number): number
+	local shelved = {}
+	for _, beetle in profile.beetles do
+		if beetle.shelf ~= nil then
+			table.insert(shelved, beetle)
+		end
+	end
+	local paid = math.clamp(seconds, 0, BeetleData.shelfIncome.maxTickSeconds)
+	local coins, remainder = Progression.shelfCoins(shelved, paid, profile.coinRemainder)
+	profile.coinRemainder = remainder
+	if coins > 0 then
+		ProfileRules.addCoins(profile, coins)
+	end
+	return coins
 end
 
 return ProfileRules

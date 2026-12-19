@@ -19,6 +19,14 @@ export type Species = {
 	stats: { health: number, attack: number },
 }
 export type Racket = { id: string, nameKey: string, coinPrice: number?, hitZoneBonus: number }
+export type Food = { id: string, nameKey: string, coinPrice: number, xp: number }
+export type Cosmetic = {
+	id: string,
+	nameKey: string,
+	kind: "decor" | "racketSkin",
+	coinPrice: number?, -- exactly one of the two
+	productKey: string?, -- a Robux pass
+}
 
 -- Provisional and the same for all. U4 balances each species.
 local STATS = { health = 100, attack = 20 }
@@ -98,6 +106,35 @@ return frozenCopy({
 		iron = { id = "iron", nameKey = "racket.iron", coinPrice = 2000, hitZoneBonus = 0.1 },
 		silver = { id = "silver", nameKey = "racket.silver", coinPrice = 8000, hitZoneBonus = 0.15 },
 	} :: { [string]: Racket },
+
+	-- Going from level n to n + 1 takes xpPerLevel * (n + 1). Size is 1 at level 1.
+	growth = { maxLevel = 20, xpPerLevel = 25, sizePerLevel = 0.03 },
+	foods = {
+		small = { id = "small", nameKey = "food.small", coinPrice = 20, xp = 10 },
+		medium = { id = "medium", nameKey = "food.medium", coinPrice = 90, xp = 50 },
+		large = { id = "large", nameKey = "food.large", coinPrice = 320, xp = 200 },
+	} :: { [string]: Food },
+
+	-- By tier, at level 1. Each level above 1 adds `perLevel` of that.
+	shelfIncome = {
+		coinsPerMinute = { common = 2, uncommon = 3, rare = 4, epic = 6, legendary = 10 },
+		perLevel = 0.1,
+		tickSeconds = 10,
+		maxTickSeconds = 30, -- a longer gap between two ticks is not paid in full
+	},
+	releaseIncome = {
+		coins = { common = 5, uncommon = 10, rare = 20, epic = 40, legendary = 100 },
+		perLevel = 0.25,
+	},
+
+	decorSlotCount = 8,
+	cosmetics = {
+		lantern = { id = "lantern", nameKey = "decor.lantern", kind = "decor", coinPrice = 300 },
+		bench = { id = "bench", nameKey = "decor.bench", kind = "decor", coinPrice = 500 },
+		plant = { id = "plant", nameKey = "decor.plant", kind = "decor", coinPrice = 800 },
+		rug = { id = "rug", nameKey = "decor.rug", kind = "decor", coinPrice = 1200 },
+		well = { id = "well", nameKey = "decor.well", kind = "decor", coinPrice = 2500 },
+	} :: { [string]: Cosmetic },
 
 	-- Distances in studs, speeds in studs per second, alert from 0 to 1.
 	spawning = {
