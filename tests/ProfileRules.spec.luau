@@ -106,6 +106,12 @@ local REJECTIONS: { [string]: { { arguments: { any }, reason: string } } } = {
 		{ arguments = { 9 }, reason = "badRequest" },
 		{ arguments = { 1.5 }, reason = "badRequest" },
 	},
+	applyDuelReward = {
+		{
+			arguments = { { duelId = "d9", opponentUserId = 2, beetleId = "b99", coins = 80, xp = 60, now = 9000 } },
+			reason = "notFound",
+		},
+	},
 }
 local NEVER_REJECTS = {
 	newProfile = true,
@@ -160,7 +166,75 @@ local function usage(profile: any): { number }
 	return { ProfileRules.bagUsage(profile) }
 end
 
+local function reward(profile: any, duelId: string, now: number, coins: number?, xp: number?): any
+	return ProfileRules.applyDuelReward(profile, {
+		duelId = duelId,
+		opponentUserId = 2,
+		beetleId = "a",
+		coins = coins or 80,
+		xp = xp or 60,
+		now = now,
+	})
+end
+
 return {
+	["AC4.5.1 BR5.1 BR5.3 coins, experience and the record come in one change"] = function()
+		local profile = homeProfile(0)
+		Check.equal(reward(profile, "d1", 100), {
+			ok = true,
+			value = { coins = 80, xp = 60, level = 2, leveledUp = true },
+		})
+		Check.equal(profile.coins, 1080)
+		Check.equal(profile.beetles.a, { speciesId = "stag", level = 2, xp = 10 })
+		Check.equal(profile.rewardedDuels, { { duelId = "d1", opponentUserId = 2, rewardedAt = 100 } })
+		Check.equal(reward(profile, "d2", 101, 30, 25).value, { coins = 30, xp = 25, level = 2, leveledUp = false })
+	end,
+
+	["BR5.1 the double experience pass doubles it once"] = function()
+		local profile = homeProfile(0)
+		profile.ownedPasses.doubleXp = true
+		Check.equal(reward(profile, "d1", 100).value, { coins = 80, xp = 120, level = 2, leveledUp = true })
+		Check.equal(profile.beetles.a, { speciesId = "stag", level = 2, xp = 70 })
+	end,
+
+	["BR5.3 the same duel is not paid twice"] = function()
+		local profile = homeProfile(0)
+		reward(profile, "d1", 100)
+		local after = Check.copy(profile)
+		Check.equal(reward(profile, "d1", 200).value, { coins = 0, xp = 0, level = 2, leveledUp = false })
+		Check.equal(profile, after)
+	end,
+
+	["BR5.3 duels older than 60 minutes are dropped"] = function()
+		local profile = homeProfile(0)
+		reward(profile, "old", 100)
+		reward(profile, "newer", 200)
+		reward(profile, "now", 3700)
+		local ids = {}
+		for _, entry in profile.rewardedDuels do
+			table.insert(ids, entry.duelId)
+		end
+		Check.equal(ids, { "newer", "now" })
+	end,
+
+	["BR5.1 a beetle at the top level gains coins but no experience"] = function()
+		local profile = homeProfile(0)
+		profile.beetles.a.level = 20
+		Check.equal(reward(profile, "d1", 100).value, { coins = 80, xp = 0, level = 20, leveledUp = false })
+		Check.equal(profile.beetles.a, { speciesId = "stag", level = 20, xp = 0 })
+	end,
+
+	["AC4.5.3 BR5.4 a reward changes only coins, the fighting beetle and the record"] = function()
+		local profile = homeProfile(2)
+		profile.ownedCosmetics.lantern = true
+		local expected = Check.copy(profile)
+		reward(profile, "d1", 100, 30, 25)
+		expected.coins += 30
+		expected.beetles.a.xp = 25
+		expected.rewardedDuels = { { duelId = "d1", opponentUserId = 2, rewardedAt = 100 } }
+		Check.equal(profile, expected)
+	end,
+
 	["BR2.2 a rejected operation leaves the profile unchanged"] = function()
 		for name, operation: any in ProfileRules :: any do
 			if NEVER_REJECTS[name] then

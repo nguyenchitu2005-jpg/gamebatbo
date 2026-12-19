@@ -1,6 +1,7 @@
 --!strict
 -- What the home screens share: their layout, sending a request, and drawing again when anything changed.
 
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
@@ -265,6 +266,24 @@ function Screen.closeAll()
 	while Interface.isPanelOpen() do
 		Interface.closePanel()
 	end
+end
+
+-- Duels
+
+local isDuelling = false
+
+-- From picking a beetle until the result is closed, no other screen opens and no beetle is touched (BR6.3).
+function Screen.setDuelling(value: boolean)
+	isDuelling = value
+	ProximityPromptService.Enabled = not value
+	if value then
+		Screen.closeAll()
+	end
+end
+
+-- What can open a panel without a HUD button checks this.
+function Screen.isDuelling(): boolean
+	return isDuelling
 end
 
 return Screen

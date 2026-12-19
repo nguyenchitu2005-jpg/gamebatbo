@@ -150,6 +150,47 @@ return {
 		end
 	end,
 
+	["BR1.5 BR3.3 the texts of M9 to M13 from the design"] = function()
+		local expected = {
+			["duel.menu"] = { vi = "Mời đấu", en = "Invite to duel" },
+			["duel.alone"] = { vi = "Chưa có ai khác trong server này", en = "Nobody else is in this server" },
+			["duel.waiting"] = { vi = "Đang chờ đối thủ", en = "Waiting for opponent" },
+			["duel.noReward"] = {
+				vi = "Trận này không có thưởng (đã đủ 3 trận trong giờ)",
+				en = "No rewards for this duel (3 per hour reached)",
+			},
+			["duel.equalLevel"] = {
+				vi = "Hai bọ sẽ đấu ở cùng cấp, theo con thấp hơn",
+				en = "Both beetles fight at the lower level",
+			},
+			["duel.pickTimeout"] = {
+				vi = "Huỷ trận vì có người chưa chọn bọ. Không ai thua.",
+				en = "Duel cancelled because a beetle wasn't picked. Nobody loses.",
+			},
+			["duel.leaveBody"] = {
+				vi = "Bạn sẽ thua, không nhận thưởng, và trận này vẫn tính vào 3 trận mỗi giờ.",
+				en = "You will lose, get no rewards, and this duel still counts toward the 3 per hour.",
+			},
+			["duel.leaveStay"] = { vi = "Đấu tiếp", en = "Keep fighting" },
+			["duel.leaveGo"] = { vi = "Thoát trận", en = "Leave duel" },
+			["invite.expired"] = { vi = "{name} không trả lời", en = "{name} didn't answer" },
+			["invite.declined"] = { vi = "{name} đã từ chối", en = "{name} declined" },
+			["invite.left"] = { vi = "{name} đã rời server", en = "{name} left the server" },
+			["invite.busy"] = { vi = "{name} đang bận", en = "{name} is busy" },
+			["move.ram"] = { vi = "Húc", en = "Ram" },
+			["move.grab"] = { vi = "Kẹp", en = "Grab" },
+			["move.guard"] = { vi = "Thủ", en = "Guard" },
+			["move.toss"] = { vi = "Hất", en = "Toss" },
+			["hint.duel"] = {
+				vi = "Húc thắng Kẹp, Kẹp thắng Thủ, Thủ thắng Húc",
+				en = "Ram beats Grab, Grab beats Guard, Guard beats Ram",
+			},
+		}
+		for key, entry in expected do
+			Check.equal(Strings.entries[key], entry, key)
+		end
+	end,
+
 	["BR5.2 the question before letting go names the beetle and the coins"] = function()
 		local beetle = Strings.textIn("vi", "beetle.describe", { name = "Vòi voi", tier = "Khá ★★", level = 3 })
 		Check.equal(beetle, "Vòi voi, Khá ★★, Cấp 3")

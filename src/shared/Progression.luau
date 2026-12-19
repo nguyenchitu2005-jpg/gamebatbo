@@ -37,6 +37,26 @@ function Progression.gainedXp(baseXp: number, hasDoubleXp: boolean): number
 	return if hasDoubleXp then baseXp * 2 else baseXp
 end
 
+-- Before the double experience pass, which ProfileRules.applyDuelReward adds (BR5.1).
+function Progression.duelReward(outcome: "win" | "lose" | "draw"): { coins: number, xp: number }
+	return BeetleData.duel.rewards[outcome]
+end
+
+-- How many duels against this player are still paid, going by one profile's records (BR5.2). The pair's
+-- number is the smaller of the two. `now` is UTC seconds.
+function Progression.rewardsLeft(records: { Types.RewardedDuel }, opponentUserId: number, now: number): number
+	local used = 0
+	for _, record in records do
+		if
+			record.opponentUserId == opponentUserId
+			and now - record.rewardedAt < BeetleData.duel.rewardWindowSeconds
+		then
+			used += 1
+		end
+	end
+	return math.max(BeetleData.duel.rewardedDuels - used, 0)
+end
+
 -- A tier's number at level 1, raised by `perLevel` of it for each level above. Zero for a species
 -- this version does not know.
 local function byTierAndLevel(beetle: Types.Beetle, values: { [string]: number }, perLevel: number): number

@@ -126,7 +126,7 @@ activityOf: (player: Player) -> Activity?
 onChanged: (callback: (player: Player) -> ()) -> () -- sau mỗi lần gửi hồ sơ, tối đa 2 lần mỗi giây, luôn với hồ sơ mới nhất; được chờ
 ```
 
-- Có `Activity` ở bất kỳ trạng thái nào thì người đó đang bận: không nhận lời mời (AC4.1.4) và không mở được thanh toán (AC5.1.4). `startDuel` trả về `busy` nếu một trong hai đang có trạng thái, và khi đó không đổi gì của ai.
+- Có `Activity` ở bất kỳ trạng thái nào thì người đó đang bận: không nhận lời mời (AC4.1.4) và không mở được thanh toán (AC5.1.4). `startDuel` trả về `busy` nếu một trong hai đang có trạng thái, và khi đó không đổi gì của ai. Ngoại lệ: người đang xem kết quả vẫn nhận được lời mời đấu lại từ đối thủ vừa đấu.
 - `change` phải gọi đúng một hàm của ProfileRules và không chờ đợi gì bên trong. Hàm đó được sửa nhiều trường, nhưng phải kiểm tra hết rồi mới sửa. Bộ kiểm thử có một bài chung: mọi lần bị từ chối thì hồ sơ giống hệt trước đó.
 - Hồ sơ chưa mở thì trả về `notReady`.
 - `updateAndSave` chờ tới khi lưu xong. Không lưu được trong 30 giây thì trả về `saveFailed`; thay đổi vẫn còn trong hồ sơ đang mở và được lưu ở lần sau. Người gọi phải chịu được việc gọi lại cùng một thay đổi.
@@ -167,8 +167,8 @@ export type Grant = { kind: "luck", seconds: number }
 ```
 
 - `applyDuelReward` gặp `duelId` đã có thì trả về số 0 và không cộng thêm. Mỗi lần gọi đều dọn trận cũ hơn 60 phút.
-- Trận còn lượt thưởng thì được ghi ở cả hai hồ sơ, kể cả người thoát: người đó được gọi với xu và kinh nghiệm bằng 0 (giả định A3). Trận đã hết lượt thưởng thì không gọi hàm này.
-- Người thoát khỏi server được ghi trong `onLeaving`, trước lần lưu cuối.
+- Trận còn lượt thưởng thì được ghi ở hồ sơ mỗi người nhận thưởng. Trận đã hết lượt thưởng thì không gọi hàm này.
+- Người thoát giữa trận không bị ghi gì: trận được ghi ở hồ sơ người ở lại, đủ để chặn cả cặp (BR5.3 của U4).
 - `ownsCosmetic` là chỗ duy nhất trả lời "đã có món này chưa": có trong `ownedCosmetics` (mua bằng xu), hoặc `productKey` của món có trong `ownedPasses` (vé Robux). `useSkin` và `placeDecor` dùng hàm này.
 
 `placeBeetle` lên kệ đã có bọ thì hai con đổi chỗ; con ở kệ đích đang bị khoá thì cũng trả về `busy`. Các hàm có `busy` nhận thêm mã con bọ đang bị khoá từ PlayerData.

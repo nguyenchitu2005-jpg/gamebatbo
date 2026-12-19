@@ -28,11 +28,10 @@ export type Cosmetic = {
 	productKey: string?, -- a Robux pass
 }
 
--- Provisional and the same for all. U4 balances each species.
-local STATS = { health = 100, attack = 20 }
-
-local function species(id: string, tierId: string): Species
-	return { id = id, nameKey = `species.{id}`, tierId = tierId, modelName = id, stats = STATS }
+-- Health plus attack is 200, 205, 210, 215, 220 by tier, so the best is at most 10% ahead (BR2.4).
+local function species(id: string, tierId: string, health: number, attack: number): Species
+	local stats = { health = health, attack = attack }
+	return { id = id, nameKey = `species.{id}`, tierId = tierId, modelName = id, stats = stats }
 end
 
 return frozenCopy({
@@ -85,19 +84,42 @@ return frozenCopy({
 	} :: { [string]: Tier },
 
 	species = {
-		ladybird = species("ladybird", "common"),
-		dung = species("dung", "common"),
-		click = species("click", "common"),
-		chafer = species("chafer", "common"),
-		longhorn = species("longhorn", "uncommon"),
-		weevil = species("weevil", "uncommon"),
-		tiger = species("tiger", "uncommon"),
-		stag = species("stag", "rare"),
-		jewel = species("jewel", "rare"),
-		rhino = species("rhino", "epic"),
-		atlas = species("atlas", "epic"),
-		hercules = species("hercules", "legendary"),
+		ladybird = species("ladybird", "common", 110, 90),
+		dung = species("dung", "common", 120, 80),
+		click = species("click", "common", 90, 110),
+		chafer = species("chafer", "common", 100, 100),
+		longhorn = species("longhorn", "uncommon", 95, 110),
+		weevil = species("weevil", "uncommon", 115, 90),
+		tiger = species("tiger", "uncommon", 90, 115),
+		stag = species("stag", "rare", 100, 110),
+		jewel = species("jewel", "rare", 110, 100),
+		rhino = species("rhino", "epic", 110, 105),
+		atlas = species("atlas", "epic", 105, 110),
+		hercules = species("hercules", "legendary", 110, 110),
 	} :: { [string]: Species },
+
+	-- Times in seconds.
+	duel = {
+		inviteSeconds = 15,
+		reinviteSeconds = 15, -- before the same player may ask the same one again
+		pickSeconds = 20,
+		turnSeconds = 8,
+		lateSeconds = 0.25, -- a move is still taken this long after the turn ends
+		revealSeconds = 2,
+		turnLimit = 15,
+		levelStep = 0.05, -- of the base stats, per level above 1
+		damageDivisor = 5, -- damage is attack divided by this
+		maxStamina = 5,
+		tossCost = 3,
+		rewards = {
+			win = { coins = 80, xp = 60 },
+			draw = { coins = 50, xp = 40 },
+			lose = { coins = 30, xp = 25 },
+		},
+		rewardedDuels = 3, -- per pair of players within the window
+		rewardWindowSeconds = 3600,
+		leaveRewardSeconds = 2, -- the one who stayed is paid this much later (BR4.3)
+	},
 
 	startingRacketId = "wood",
 	rackets = {

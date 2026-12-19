@@ -1,6 +1,7 @@
 --!strict
 -- Starts the server. Handlers and callbacks are registered first, then players are let in.
 
+local Duels = require("./Duels")
 local Forest = require("./Forest")
 local Gateway = require("./Gateway")
 local Homes = require("./Homes")
@@ -14,8 +15,12 @@ Gateway.handle("catch.swing", Forest.swing)
 for name, handler in Homes.handlers do
 	Gateway.handle(name, handler)
 end
+for name, handler in Duels.handlers do
+	Gateway.handle(name, handler)
+end
 
 Forest.start()
 Homes.start()
+Duels.start()
 PlayerData.start()
 Gateway.start()

@@ -13,6 +13,7 @@ local HomeWorld = require("./HomeWorld")
 local Interface = require("./Interface")
 local Network = require("./Network")
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
+local Screen = require("./Screen")
 local Spawn = require(ReplicatedStorage.Shared.Spawn)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require("./Theme")
@@ -224,6 +225,9 @@ end
 local refreshCaught: (() -> ())? = nil -- the bag may change a moment after the panel opens
 
 local function showCaught(speciesId: string)
+	if Screen.isDuelling() then
+		return -- the beetle is in the bag already
+	end
 	local species = BeetleData.species[speciesId]
 	Interface.openPanel("caught", function(body)
 		local list = Instance.new("UIListLayout")
@@ -284,7 +288,11 @@ end
 
 -- Not under an open panel, or a click beside the bag would swing.
 local function isBarShown(): boolean
-	return target ~= nil and target.startedAt ~= nil and target.isInReach and not Interface.isPanelOpen()
+	return target ~= nil
+		and target.startedAt ~= nil
+		and target.isInReach
+		and not Interface.isPanelOpen()
+		and not Screen.isDuelling()
 end
 
 local function swing()
@@ -418,6 +426,7 @@ local function draw(elapsed: number)
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
 	setTarget(findTarget(if root then root.Position else nil))
+	screen.Enabled = not Screen.isDuelling()
 
 	local isShown = isBarShown()
 	timingCard.Visible = isShown

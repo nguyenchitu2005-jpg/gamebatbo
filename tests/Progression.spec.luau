@@ -18,6 +18,10 @@ end
 local SPECIES_OF_TIER =
 	{ common = "ladybird", uncommon = "weevil", rare = "stag", epic = "rhino", legendary = "hercules" }
 
+local function record(opponentUserId: number, rewardedAt: number): any
+	return { duelId = `d{opponentUserId}-{rewardedAt}`, opponentUserId = opponentUserId, rewardedAt = rewardedAt }
+end
+
 -- Pays `ticks` ticks of 10 seconds, carrying the fraction along as the server does.
 local function payTicks(shelved: { any }, ticks: number): (number, number)
 	local total, remainder = 0, 0
@@ -30,6 +34,35 @@ local function payTicks(shelved: { any }, ticks: number): (number, number)
 end
 
 return {
+	["BR5.1 the winner gets more than a draw, a draw more than the loser"] = function()
+		Check.equal(Progression.duelReward("win"), { coins = 80, xp = 60 })
+		Check.equal(Progression.duelReward("draw"), { coins = 50, xp = 40 })
+		Check.equal(Progression.duelReward("lose"), { coins = 30, xp = 25 })
+	end,
+
+	["AC4.5.2 BR5.2 the 3rd duel of a pair is paid, the 4th is not"] = function()
+		local records = { record(2, 100), record(2, 200) }
+		Check.equal(Progression.rewardsLeft(records, 2, 300), 1)
+		table.insert(records, record(2, 300))
+		Check.equal(Progression.rewardsLeft(records, 2, 400), 0)
+		table.insert(records, record(2, 400))
+		Check.equal(Progression.rewardsLeft(records, 2, 400), 0, "never below 0")
+		Check.equal(Progression.rewardsLeft({}, 2, 400), 3)
+	end,
+
+	["BR5.2 a duel stops counting after 60 minutes"] = function()
+		local records = { record(2, 100), record(2, 200), record(2, 300) }
+		Check.equal(Progression.rewardsLeft(records, 2, 3699), 0)
+		Check.equal(Progression.rewardsLeft(records, 2, 3700), 1)
+		Check.equal(Progression.rewardsLeft(records, 2, 3900), 3)
+	end,
+
+	["AC4.5.5 BR5.2 only duels against that player count"] = function()
+		local records = { record(2, 100), record(2, 100), record(2, 100), record(3, 100) }
+		Check.equal(Progression.rewardsLeft(records, 3, 200), 2)
+		Check.equal(Progression.rewardsLeft(records, 4, 200), 3)
+	end,
+
 	["BR4.1 the step to the next level is 25 times the next level, none at 20"] = function()
 		Check.equal(Progression.xpToNext(1), 50)
 		Check.equal(Progression.xpToNext(3), 100)

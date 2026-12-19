@@ -49,11 +49,50 @@ return {
 		end
 	end,
 
-	["all species share the same provisional stats"] = function()
+	["BR2.4 each species has the health and attack of the design, adding up by tier"] = function()
+		local expected: { [string]: { number } } = {
+			ladybird = { 110, 90 },
+			dung = { 120, 80 },
+			click = { 90, 110 },
+			chafer = { 100, 100 },
+			longhorn = { 95, 110 },
+			weevil = { 115, 90 },
+			tiger = { 90, 115 },
+			stag = { 100, 110 },
+			jewel = { 110, 100 },
+			rhino = { 110, 105 },
+			atlas = { 105, 110 },
+			hercules = { 110, 110 },
+		}
+		local totals = { common = 200, uncommon = 205, rare = 210, epic = 215, legendary = 220 }
 		for id, species in BeetleData.species do
-			Check.equal(species.stats, BeetleData.species.ladybird.stats, id)
-			assert(species.stats.health > 0 and species.stats.attack > 0, `{id} must have stats`)
+			Check.equal(species.stats, { health = expected[id][1], attack = expected[id][2] }, id)
+			Check.equal(species.stats.health + species.stats.attack, (totals :: any)[species.tierId], id)
 		end
+	end,
+
+	["BR5.1 BR1.2 BR2.1 BR3.1 BR3.4 the duel numbers of the design"] = function()
+		Check.equal(BeetleData.duel, {
+			inviteSeconds = 15,
+			reinviteSeconds = 15,
+			pickSeconds = 20,
+			turnSeconds = 8,
+			lateSeconds = 0.25,
+			revealSeconds = 2,
+			turnLimit = 15,
+			levelStep = 0.05,
+			damageDivisor = 5,
+			maxStamina = 5,
+			tossCost = 3,
+			rewards = {
+				win = { coins = 80, xp = 60 },
+				draw = { coins = 50, xp = 40 },
+				lose = { coins = 30, xp = 25 },
+			},
+			rewardedDuels = 3,
+			rewardWindowSeconds = 3600,
+			leaveRewardSeconds = 2,
+		})
 	end,
 
 	["tiers go from common to legendary with 1 to 5 stars"] = function()

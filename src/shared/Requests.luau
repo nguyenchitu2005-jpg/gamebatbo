@@ -31,6 +31,16 @@ Requests.rules = {
 	["skin.use"] = { fields = { itemId = "string?" }, perSecond = 5 },
 	["decor.place"] = { fields = { slot = "number", cosmeticId = "string" }, perSecond = 5 },
 	["decor.clear"] = { fields = { slot = "number" }, perSecond = 5 },
+	-- U4. None carries a result, damage or a reward; the server works those out.
+	["duel.players"] = { fields = {}, perSecond = 1 },
+	["duel.invite"] = { fields = { toUserId = "number" }, perSecond = 1 },
+	["duel.cancel"] = { fields = { inviteId = "string" }, perSecond = 2 },
+	["duel.answer"] = { fields = { inviteId = "string", accept = "boolean" }, perSecond = 2 },
+	["duel.pick"] = { fields = { duelId = "string", beetleId = "string" }, perSecond = 2 },
+	["duel.move"] = { fields = { duelId = "string", turn = "number", move = "string" }, perSecond = 5 },
+	["duel.leave"] = { fields = { duelId = "string" }, perSecond = 2 },
+	["duel.closeResult"] = { fields = { duelId = "string" }, perSecond = 2 },
+	["duel.state"] = { fields = {}, perSecond = 1 },
 } :: { [string]: Rule }
 
 -- One per player.

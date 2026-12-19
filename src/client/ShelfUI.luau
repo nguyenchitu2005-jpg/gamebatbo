@@ -217,6 +217,9 @@ end
 
 -- Opens M7 for a home: the player's own one, or another player's to look at.
 local function open(home: Model?)
+	if Screen.isDuelling() then
+		return
+	end
 	local mine = HomeWorld.mine()
 	if home == nil or home == mine then
 		if mine then

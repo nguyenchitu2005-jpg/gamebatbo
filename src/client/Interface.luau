@@ -472,6 +472,13 @@ function Interface.confirm(options: ConfirmOptions): boolean
 	return coroutine.yield()
 end
 
+-- For a screen that takes over: a question still open is answered with no.
+function Interface.cancelConfirm()
+	if pendingConfirm then
+		pendingConfirm(false)
+	end
+end
+
 -- Panels
 
 local panels: { Panel } = {} -- the last one is on screen, the others wait underneath to return to

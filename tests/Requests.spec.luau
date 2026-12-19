@@ -105,6 +105,35 @@ return {
 		Check.equal(countAdmitted(limiter, "home.goTo", 10, 0), 1)
 	end,
 
+	["the U4 requests have the agreed content and limits"] = function()
+		local expected: { [string]: Requests.Rule } = {
+			["duel.players"] = { fields = {}, perSecond = 1 },
+			["duel.invite"] = { fields = { toUserId = "number" }, perSecond = 1 },
+			["duel.cancel"] = { fields = { inviteId = "string" }, perSecond = 2 },
+			["duel.answer"] = { fields = { inviteId = "string", accept = "boolean" }, perSecond = 2 },
+			["duel.pick"] = { fields = { duelId = "string", beetleId = "string" }, perSecond = 2 },
+			["duel.move"] = { fields = { duelId = "string", turn = "number", move = "string" }, perSecond = 5 },
+			["duel.leave"] = { fields = { duelId = "string" }, perSecond = 2 },
+			["duel.closeResult"] = { fields = { duelId = "string" }, perSecond = 2 },
+			["duel.state"] = { fields = {}, perSecond = 1 },
+		}
+		for name, rule in expected do
+			Check.equal(Requests.rules[name], rule, name)
+		end
+	end,
+
+	["BR3.3 US7.1 no duel request can carry a result, a reward or the sender"] = function()
+		local payload = { duelId = "d", turn = 1, move = "ram" }
+		Check.equal(Requests.reject(Requests.newLimiter(), "duel.move", payload, 0), nil)
+		for _, extra in { "userId", "damage", "health", "stamina", "coins", "outcome" } do
+			local changed: { [string]: any } = table.clone(payload)
+			changed[extra] = 1
+			Check.equal(Requests.reject(Requests.newLimiter(), "duel.move", changed, 0), "badRequest", extra)
+		end
+		local answer = { inviteId = "i", accept = "yes" }
+		Check.equal(Requests.reject(Requests.newLimiter(), "duel.answer", answer, 0), "badRequest")
+	end,
+
 	["the U1 test request is gone"] = function()
 		Check.equal(Requests.reject(Requests.newLimiter(), "test.add", nil, 0), "badRequest")
 	end,

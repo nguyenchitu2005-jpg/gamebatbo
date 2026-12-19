@@ -323,6 +323,58 @@ function ProfileRules.clearDecor(profile: Types.Profile, slot: number): Types.Re
 	return { ok = true }
 end
 
+export type DuelRewardInput = {
+	duelId: string,
+	opponentUserId: number,
+	beetleId: string, -- the one that fought
+	coins: number,
+	xp: number, -- before the pass
+	now: number, -- UTC seconds
+}
+export type DuelRewardGiven = { coins: number, xp: number, level: number, leveledUp: boolean }
+
+-- Coins, experience and the record of a paid duel, all in one change (BR5.3). A duel already recorded
+-- gives nothing. Nothing else of the profile is touched (BR5.4).
+function ProfileRules.applyDuelReward(profile: Types.Profile, input: DuelRewardInput): Types.Result<DuelRewardGiven>
+	local beetle = profile.beetles[input.beetleId]
+	if not beetle then
+		return { ok = false, reason = "notFound" }
+	end
+	local records, isPaid = {}, false
+	for _, record in profile.rewardedDuels do
+		if input.now - record.rewardedAt < BeetleData.duel.rewardWindowSeconds then
+			table.insert(records, record)
+			isPaid = isPaid or record.duelId == input.duelId
+		end
+	end
+	profile.rewardedDuels = records
+
+	local coins, xp, levelBefore = profile.coins, 0, beetle.level
+	if not isPaid then
+		table.insert(records, {
+			duelId = input.duelId,
+			opponentUserId = input.opponentUserId,
+			rewardedAt = input.now,
+		})
+		if input.coins > 0 then
+			ProfileRules.addCoins(profile, input.coins)
+		end
+		if Progression.xpToNext(beetle.level) then
+			xp = Progression.gainedXp(input.xp, profile.ownedPasses.doubleXp == true)
+			beetle.level, beetle.xp = Progression.addXp(beetle.level, beetle.xp, xp)
+		end
+	end
+	return {
+		ok = true,
+		value = {
+			coins = profile.coins - coins,
+			xp = xp,
+			level = beetle.level,
+			leveledUp = beetle.level > levelBefore,
+		},
+	}
+end
+
 -- Pays the shelves for the seconds since the last tick and returns the whole coins added (BR3.1, BR3.2).
 function ProfileRules.earnShelfCoins(profile: Types.Profile, seconds: number): number
 	local shelved = {}
