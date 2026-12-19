@@ -265,10 +265,22 @@ Strings.entries = {
 	["duel.opponentPicked"] = { vi = "Đối thủ: đã chọn", en = "Opponent: ready" },
 	["duel.opponentPicking"] = { vi = "Đối thủ: đang chọn", en = "Opponent: choosing" },
 	["duel.fight"] = { vi = "Vào đấu", en = "Fight" },
+
+	-- Hints for a new player (U6) and the sound switch in the menu
+	["hint.forest"] = { vi = "Đi theo mũi tên vào rừng", en = "Follow the arrow into the forest" },
+	["hint.beetle"] = {
+		vi = "Đi chậm lại để bọ không cảnh giác",
+		en = "Slow down so the beetle stays calm",
+	},
+	["hint.home"] = { vi = "Đặt bọ lên kệ để nhận xu", en = "Put a beetle on a shelf to earn coins" },
+	["hint.feed"] = { vi = "Cho ăn để bọ lên cấp và to ra", en = "Feed your beetle to level it up" },
 	["hint.duel"] = {
 		vi = "Húc thắng Kẹp, Kẹp thắng Thủ, Thủ thắng Húc",
 		en = "Ram beats Grab, Grab beats Guard, Guard beats Ram",
 	},
+	["hint.shop"] = { vi = "Món ở đây không giúp thắng trận", en = "Nothing here helps you win duels" },
+	["sound.on"] = { vi = "Tiếng: bật", en = "Sound: on" },
+	["sound.off"] = { vi = "Tiếng: tắt", en = "Sound: off" },
 
 	-- M12
 	["duel.turn"] = { vi = "Lượt {turn}/{total}", en = "Turn {turn}/{total}" },

@@ -5,9 +5,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
+local Hints = require("./Hints")
 local Interface = require("./Interface")
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Screen = require("./Screen")
+local Sounds = require("./Sounds")
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require("./Theme")
 
@@ -19,6 +21,7 @@ local FeedUI = {}
 -- Opens M5 for one beetle. Closing it shows `returnTo` again.
 function FeedUI.open(beetleId: string, returnTo: string)
 	local foodId = "medium"
+	Hints.show("feed")
 	Interface.openPanel("feed", function(body)
 		local title = Screen.title(body)
 		local footer = Screen.footer(body)
@@ -45,6 +48,7 @@ function FeedUI.open(beetleId: string, returnTo: string)
 			local before = if profile and profile.beetles[beetleId] then profile.beetles[beetleId].level else 0
 			local ok, value = Screen.send("beetle.feed", { beetleId = beetleId, foodId = foodId })
 			if ok and value.level > before then
+				Sounds.play("levelUp")
 				-- The bigger beetle on the shelf is the server's part (BR4.4).
 				local notice = Interface.label(`⬆ {Strings.text("level.up", { level = value.level })}`, true)
 				notice.LayoutOrder = 0

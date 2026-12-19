@@ -9,11 +9,13 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
+local Hints = require("./Hints")
 local HomeWorld = require("./HomeWorld")
 local Interface = require("./Interface")
 local Network = require("./Network")
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 local Screen = require("./Screen")
+local Sounds = require("./Sounds")
 local Spawn = require(ReplicatedStorage.Shared.Spawn)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require("./Theme")
@@ -306,12 +308,14 @@ local function swing()
 	swungAt = nil
 
 	if wild.isCaught or (result and result.ok and result.value.hit) then
+		Sounds.play("caught")
 		showCaught(wild.speciesId)
 	elseif not result then
 		showMessage("request.noReply")
 	elseif not result.ok then
 		showMessage(`reason.{result.reason}`)
 	elseif wilds[wild.wildId] then -- else it just flew, and that message says more
+		Sounds.play("miss")
 		showMessage("catch.miss")
 	end
 end
@@ -429,6 +433,17 @@ local function draw(elapsed: number)
 	screen.Enabled = not Screen.isDuelling()
 
 	local isShown = isBarShown()
+	local forest = workspace:FindFirstChild("Forest")
+	local entrance = if forest then forest:FindFirstChild("Entrance") :: BasePart? else nil
+	local isNearForest = root ~= nil
+		and entrance ~= nil
+		and (root.Position - entrance.Position).Magnitude <= noticeDistance
+	if not Screen.isDuelling() and (target ~= nil or isNearForest) then
+		Hints.show("forest")
+	end
+	if isShown then
+		Hints.show("beetle")
+	end
 	timingCard.Visible = isShown
 	swingButton.Visible = isShown
 	takeKeys(isShown)
@@ -481,6 +496,7 @@ local function onRemoved(payload: { wildId: string, cause: string })
 	wild.isCaught = payload.cause == "caught"
 	local fledMessage = FLED_MESSAGES[payload.cause]
 	if fledMessage then
+		Sounds.play("fled")
 		showMessage(fledMessage)
 	end
 end

@@ -147,6 +147,16 @@ return {
 		Check.equal(countAdmitted(Requests.newLimiter(), "shop.status", 5, 0), 1)
 	end,
 
+	["BR1.2 hint.seen takes one of the six keys and nothing else"] = function()
+		Check.equal(Requests.rules["hint.seen"], { fields = { hintKey = "hintKey" }, perSecond = 5 })
+		for _, key in { "forest", "beetle", "home", "feed", "duel", "shop" } do
+			Check.equal(Requests.reject(Requests.newLimiter(), "hint.seen", { hintKey = key }, 0), nil, key)
+		end
+		for _, payload in { {}, { hintKey = "other" }, { hintKey = 1 }, { hintKey = "forest", userId = 1 } } :: { any } do
+			Check.equal(Requests.reject(Requests.newLimiter(), "hint.seen", payload, 0), "badRequest")
+		end
+	end,
+
 	["the U1 test request is gone"] = function()
 		Check.equal(Requests.reject(Requests.newLimiter(), "test.add", nil, 0), "badRequest")
 	end,

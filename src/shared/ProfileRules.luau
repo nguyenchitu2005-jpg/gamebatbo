@@ -417,6 +417,37 @@ function ProfileRules.grantPass(profile: Types.Profile, productKey: string): Typ
 	return { ok = true }
 end
 
+-- Adds `key` to a set of the profile. The value says whether it was new.
+local function mark(set: { [string]: boolean }, key: string): Types.Result<boolean>
+	local isNew = not set[key]
+	set[key] = true
+	return { ok = true, value = isNew }
+end
+
+-- `hintKey` was checked against BeetleData.hintKeys by Requests (BR1.2 of U6).
+function ProfileRules.markHint(profile: Types.Profile, hintKey: string): Types.Result<boolean>
+	return mark(profile.seenHints, hintKey)
+end
+
+function ProfileRules.markStep(profile: Types.Profile, step: string): Types.Result<boolean>
+	return mark(profile.funnelSteps, step)
+end
+
+-- The first steps the profile shows as taken. A duel leaves no mark, so Duels records that one itself.
+function ProfileRules.reachedSteps(profile: Types.Profile): { string }
+	local steps = { "join" }
+	if profile.nextBeetleNumber > 1 then
+		table.insert(steps, "firstCatch")
+	end
+	if ProfileRules.shelfUsage(profile) > 0 then
+		table.insert(steps, "firstShelve")
+	end
+	if next(profile.ownedPasses) ~= nil or #profile.receipts > 0 then
+		table.insert(steps, "firstPurchase")
+	end
+	return steps
+end
+
 -- Takes the time of one tick off the honey and returns what is left (BR4.2 of U5).
 function ProfileRules.useLuck(profile: Types.Profile, seconds: number): number
 	local used = math.clamp(seconds, 0, BeetleData.shelfIncome.maxTickSeconds)

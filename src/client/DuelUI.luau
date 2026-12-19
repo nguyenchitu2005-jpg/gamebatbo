@@ -9,9 +9,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local Battle = require(ReplicatedStorage.Shared.Battle)
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
+local Hints = require("./Hints")
 local Interface = require("./Interface")
 local Network = require("./Network")
 local Screen = require("./Screen")
+local Sounds = require("./Sounds")
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require("./Theme")
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -326,7 +328,7 @@ local function buildPicking(body: Frame, state: Duel)
 	Screen.title(body).Text = Strings.text("duel.pickTitle")
 	local footer = Screen.footer(body)
 	Screen.text(footer, 1, Strings.text("duel.equalLevel"))
-	Screen.text(footer, 2, Strings.text("hint.duel"))
+	Hints.show("duel")
 	local opponentLabel = Screen.text(footer, 3, "")
 	local clock = Screen.text(footer, 4, "", true)
 	local fight: TextButton = Screen.button(footer, 5, "duel.fight", function()
@@ -777,6 +779,7 @@ local function onTurnResult(result: Battle.TurnResult)
 	then
 		return
 	end
+	Sounds.play(result.you.move) -- only this player's own move
 	state.lastTurn = result
 	state.isRevealing = true
 	state.you.health = result.you.healthLeft
@@ -803,6 +806,10 @@ local function onEnded(ending: Battle.DuelEnd)
 	end
 	state.phase = "ended"
 	state.ending = ending
+	Sounds.play(ending.outcome) -- a draw has no sound of its own
+	if ending.newLevel then
+		Sounds.play("levelUp")
+	end
 	render()
 	task.delay(RESULT_SECONDS, function()
 		if duel == state then

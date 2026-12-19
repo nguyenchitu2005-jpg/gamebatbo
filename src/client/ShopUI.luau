@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
+local Hints = require("./Hints")
 local HomeWorld = require("./HomeWorld")
 local Interface = require("./Interface")
 local Network = require("./Network")
@@ -186,6 +187,7 @@ end
 
 -- M14
 function ShopUI.openRobux()
+	Hints.show("shop")
 	Interface.openPanel("robuxShop", function(body)
 		local title = Screen.title(body)
 		title.Text = Strings.text("shop.robux")

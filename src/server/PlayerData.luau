@@ -384,6 +384,39 @@ function PlayerData.activityOf(player: Player): Activity?
 	return if activity then table.freeze(table.clone(activity)) else nil
 end
 
+-- Sends a first step to analytics, once per account. The profile is read first, so the change this
+-- makes does not set the recording off again (BR2.1 of U6).
+function PlayerData.recordStep(player: Player, step: string)
+	local profile = PlayerData.read(player)
+	if not profile or profile.funnelSteps[step] then
+		return
+	end
+	local result = PlayerData.update(player, function(data)
+		return ProfileRules.markStep(data, step)
+	end)
+	if result.ok and result.value then
+		Telemetry.step(player, step)
+	end
+end
+
+-- Records every first step the profile shows as taken. For `onReady` and `onChanged`.
+function PlayerData.recordReachedSteps(player: Player)
+	local profile = PlayerData.read(player)
+	if not profile then
+		return
+	end
+	for _, step in ProfileRules.reachedSteps(profile) do
+		PlayerData.recordStep(player, step)
+	end
+end
+
+-- Handles `hint.seen`.
+function PlayerData.hintSeen(player: Player, payload: { hintKey: string }): Types.Result<boolean>
+	return PlayerData.update(player, function(data)
+		return ProfileRules.markHint(data, payload.hintKey)
+	end)
+end
+
 -- Handles `profile.get`.
 function PlayerData.clientProfile(player: Player): Types.Result<Types.ClientProfile>
 	if not PlayerData.isReady(player) then

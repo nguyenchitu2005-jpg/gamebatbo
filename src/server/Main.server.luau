@@ -13,6 +13,9 @@ assert(workspace:FindFirstChild("SpawnLocation"), "The place file has no Workspa
 Gateway.handle("profile.get", PlayerData.clientProfile)
 Gateway.handle("profile.retry", PlayerData.retryLoad)
 Gateway.handle("catch.swing", Forest.swing)
+Gateway.handle("hint.seen", PlayerData.hintSeen)
+PlayerData.onReady(PlayerData.recordReachedSteps)
+PlayerData.onChanged(PlayerData.recordReachedSteps)
 for name, handler in Homes.handlers do
 	Gateway.handle(name, handler)
 end

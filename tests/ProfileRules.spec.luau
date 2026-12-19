@@ -124,6 +124,9 @@ local NEVER_REJECTS = {
 	applyReceipt = true,
 	grantPass = true,
 	useLuck = true,
+	markHint = true,
+	markStep = true,
+	reachedSteps = true,
 }
 
 local function receipt(profile: any, purchaseId: string): any
@@ -186,6 +189,41 @@ local function reward(profile: any, duelId: string, now: number, coins: number?,
 end
 
 return {
+	["BR1.1 a hint marked twice changes nothing the second time"] = function()
+		local profile = ProfileRules.newProfile()
+		Check.equal(ProfileRules.markHint(profile, "forest"), { ok = true, value = true })
+		Check.equal(profile.seenHints, { forest = true })
+		local once = Check.copy(profile)
+		Check.equal(ProfileRules.markHint(profile, "forest"), { ok = true, value = false })
+		Check.equal(profile, once)
+	end,
+
+	["BR2.1 a first step is new only once"] = function()
+		local profile = ProfileRules.newProfile()
+		Check.equal(ProfileRules.markStep(profile, "firstDuel"), { ok = true, value = true })
+		Check.equal(profile.funnelSteps, { firstDuel = true })
+		local once = Check.copy(profile)
+		Check.equal(ProfileRules.markStep(profile, "firstDuel"), { ok = true, value = false })
+		Check.equal(profile, once)
+	end,
+
+	["US6.6 the steps a profile shows: join, then the catch, the shelf and the purchase"] = function()
+		local profile = ProfileRules.newProfile()
+		Check.equal(ProfileRules.reachedSteps(profile), { "join" })
+		ProfileRules.addBeetle(profile, "stag")
+		Check.equal(ProfileRules.reachedSteps(profile), { "join", "firstCatch" })
+		ProfileRules.placeBeetle(profile, "b1", 1)
+		Check.equal(ProfileRules.reachedSteps(profile), { "join", "firstCatch", "firstShelve" })
+		ProfileRules.grantPass(profile, "doubleXp")
+		Check.equal(ProfileRules.reachedSteps(profile), { "join", "firstCatch", "firstShelve", "firstPurchase" })
+	end,
+
+	["US6.6 honey bought is a purchase too"] = function()
+		local profile = ProfileRules.newProfile()
+		receipt(profile, "p1")
+		Check.equal(ProfileRules.reachedSteps(profile), { "join", "firstPurchase" })
+	end,
+
 	["BR2.2 the same receipt twice adds the honey once"] = function()
 		local profile = ProfileRules.newProfile()
 		Check.equal(receipt(profile, "p1"), { ok = true, value = true })

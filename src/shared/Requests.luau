@@ -2,9 +2,11 @@
 -- What a client may ask the server, and the checks every request passes before it is handled.
 -- Each unit adds its own rows to `rules`.
 
+local BeetleData = require("./BeetleData")
 local Types = require("./Types")
 
-export type FieldType = "string" | "number" | "boolean" | "string?" -- "string?" may be left out
+-- "string?" may be left out; "hintKey" is one of BeetleData.hintKeys.
+export type FieldType = "string" | "number" | "boolean" | "string?" | "hintKey"
 export type Rule = { fields: { [string]: FieldType }, perSecond: number }
 
 -- The times of the latest requests of one player, oldest first, at most as many as the limit.
@@ -44,6 +46,8 @@ Requests.rules = {
 	-- U5. A product is named, never a price or an id; what was paid is only heard from Roblox.
 	["shop.status"] = { fields = {}, perSecond = 1 },
 	["shop.buy"] = { fields = { productKey = "string" }, perSecond = 1 },
+	-- U6.
+	["hint.seen"] = { fields = { hintKey = "hintKey" }, perSecond = 5 },
 } :: { [string]: Rule }
 
 -- One per player.
@@ -64,6 +68,9 @@ end
 local function isValid(value: unknown, fieldType: FieldType): boolean
 	if fieldType == "string?" then
 		return value == nil or isValid(value, "string")
+	end
+	if fieldType == "hintKey" then
+		return table.find(BeetleData.hintKeys, value :: any) ~= nil
 	end
 	if type(value) ~= fieldType then
 		return false

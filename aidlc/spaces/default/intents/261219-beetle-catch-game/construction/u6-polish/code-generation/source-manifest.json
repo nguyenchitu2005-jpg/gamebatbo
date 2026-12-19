@@ -1,0 +1,15 @@
+{
+  "stage": "code-generation",
+  "unit": "u6-polish",
+  "version": 1,
+  "writes": [
+    { "path": "place/gamebatbo.rbxl" },
+    { "path": "src/client/" },
+    { "path": "src/server/Duels.luau" },
+    { "path": "src/server/Main.server.luau" },
+    { "path": "src/server/PlayerData.luau" },
+    { "path": "src/server/Telemetry.luau" },
+    { "path": "src/shared/" },
+    { "path": "tests/" }
+  ]
+}

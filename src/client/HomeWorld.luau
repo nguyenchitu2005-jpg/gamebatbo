@@ -5,6 +5,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
+local Hints = require("./Hints")
 local Interface = require("./Interface")
 local Network = require("./Network")
 local Screen = require("./Screen")
@@ -157,6 +158,9 @@ function HomeWorld.start()
 			if now ~= standingIn then
 				standingIn = now
 				Screen.redraw() -- buttons that need the player at home change
+			end
+			if HomeWorld.isAtMine() then
+				Hints.show("home")
 			end
 			task.wait(CHECK_SECONDS)
 		end

@@ -217,6 +217,28 @@ return {
 		end
 	end,
 
+	["US6.1 US6.4 the six hints and the sound button from the design"] = function()
+		local expected: { [string]: { vi: string, en: string } } = {
+			forest = { vi = "Đi theo mũi tên vào rừng", en = "Follow the arrow into the forest" },
+			beetle = {
+				vi = "Đi chậm lại để bọ không cảnh giác",
+				en = "Slow down so the beetle stays calm",
+			},
+			home = { vi = "Đặt bọ lên kệ để nhận xu", en = "Put a beetle on a shelf to earn coins" },
+			feed = { vi = "Cho ăn để bọ lên cấp và to ra", en = "Feed your beetle to level it up" },
+			duel = {
+				vi = "Húc thắng Kẹp, Kẹp thắng Thủ, Thủ thắng Húc",
+				en = "Ram beats Grab, Grab beats Guard, Guard beats Ram",
+			},
+			shop = { vi = "Món ở đây không giúp thắng trận", en = "Nothing here helps you win duels" },
+		}
+		for _, key in BeetleData.hintKeys do
+			Check.equal(Strings.entries[`hint.{key}`], expected[key], key)
+		end
+		Check.equal(Strings.entries["sound.on"], { vi = "Tiếng: bật", en = "Sound: on" })
+		Check.equal(Strings.entries["sound.off"], { vi = "Tiếng: tắt", en = "Sound: off" })
+	end,
+
 	["BR5.2 the question before letting go names the beetle and the coins"] = function()
 		local beetle = Strings.textIn("vi", "beetle.describe", { name = "Vòi voi", tier = "Khá ★★", level = 3 })
 		Check.equal(beetle, "Vòi voi, Khá ★★, Cấp 3")

@@ -202,6 +202,7 @@ local function startMatch(from: Player, to: Player, duelId: string)
 			endsAt = match.duel.endsAt,
 			opponentPicked = false,
 		})
+		PlayerData.recordStep(player, "firstDuel") -- a duel changes no profile, so it is recorded here
 	end
 end
 

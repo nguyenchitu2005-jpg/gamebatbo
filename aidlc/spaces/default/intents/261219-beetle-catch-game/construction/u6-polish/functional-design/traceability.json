@@ -1,0 +1,135 @@
+{
+  "stage": "functional-design",
+  "unit": "u6-polish",
+  "upstream_ids": [
+    "AC6.1.1",
+    "AC6.1.2",
+    "AC6.2.1",
+    "AC6.2.2",
+    "AC6.2.3",
+    "AC6.3.1",
+    "AC6.3.2",
+    "AC6.3.3",
+    "AC6.4.1",
+    "AC6.4.2",
+    "AC6.4.3",
+    "AC6.5.1",
+    "AC6.5.2",
+    "AC6.6.1",
+    "AC6.6.2",
+    "AC6.6.3",
+    "AC6.7.1",
+    "AC6.8.1",
+    "AC6.8.2",
+    "AC6.8.3",
+    "AC6.8.4"
+  ],
+  "coverage": [
+    {
+      "id": "AC6.1.1",
+      "status": "OK",
+      "target": "BR1.1"
+    },
+    {
+      "id": "AC6.1.2",
+      "status": "OK",
+      "target": "BR1.1, BR1.2"
+    },
+    {
+      "id": "AC6.2.1",
+      "status": "N/A",
+      "target": "u1-foundation"
+    },
+    {
+      "id": "AC6.2.2",
+      "status": "N/A",
+      "target": "u1-foundation"
+    },
+    {
+      "id": "AC6.2.3",
+      "status": "Deferred",
+      "target": "Xem chữ hai ngôn ngữ cần Studio"
+    },
+    {
+      "id": "AC6.3.1",
+      "status": "Deferred",
+      "target": "Mô hình bọ chờ chủ dự án chơi thử nói đạt, cần Studio và duyệt từng con"
+    },
+    {
+      "id": "AC6.3.2",
+      "status": "Deferred",
+      "target": "Mô hình bọ chờ chủ dự án chơi thử nói đạt, cần Studio và duyệt từng con"
+    },
+    {
+      "id": "AC6.3.3",
+      "status": "Deferred",
+      "target": "Mô hình bọ chờ chủ dự án chơi thử nói đạt, cần Studio và duyệt từng con"
+    },
+    {
+      "id": "AC6.4.1",
+      "status": "OK",
+      "target": "BR3.1"
+    },
+    {
+      "id": "AC6.4.2",
+      "status": "OK",
+      "target": "BR3.1"
+    },
+    {
+      "id": "AC6.4.3",
+      "status": "OK",
+      "target": "BR3.1"
+    },
+    {
+      "id": "AC6.5.1",
+      "status": "Deferred",
+      "target": "Đo cần điện thoại của chủ dự án"
+    },
+    {
+      "id": "AC6.5.2",
+      "status": "Deferred",
+      "target": "Đo cần điện thoại của chủ dự án"
+    },
+    {
+      "id": "AC6.6.1",
+      "status": "Deferred",
+      "target": "Roblox tự tính tỉ lệ quay lại; xem được khi game có người chơi"
+    },
+    {
+      "id": "AC6.6.2",
+      "status": "OK",
+      "target": "BR2.1"
+    },
+    {
+      "id": "AC6.6.3",
+      "status": "OK",
+      "target": "BR2.1"
+    },
+    {
+      "id": "AC6.7.1",
+      "status": "Deferred",
+      "target": "Đo cần điện thoại của chủ dự án và game thử"
+    },
+    {
+      "id": "AC6.8.1",
+      "status": "Deferred",
+      "target": "Đo nút và xem đen trắng cần Studio"
+    },
+    {
+      "id": "AC6.8.2",
+      "status": "Deferred",
+      "target": "Đo nút và xem đen trắng cần Studio"
+    },
+    {
+      "id": "AC6.8.3",
+      "status": "Deferred",
+      "target": "Phím 1 tới 4 đã làm ở U4, chờ thử trong Studio"
+    },
+    {
+      "id": "AC6.8.4",
+      "status": "Deferred",
+      "target": "Đo nút và xem đen trắng cần Studio"
+    }
+  ],
+  "reverse": []
+}

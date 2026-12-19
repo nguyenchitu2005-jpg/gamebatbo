@@ -187,6 +187,9 @@ return frozenCopy({
 
 	maxReceipts = 100, -- kept in a profile, so a receipt sent twice is paid once
 
+	-- The hints for a new player. Each is shown once per account.
+	hintKeys = { "forest", "beetle", "home", "feed", "duel", "shop" },
+
 	-- Distances in studs, speeds in studs per second, alert from 0 to 1.
 	spawning = {
 		beetlesPerPlayer = 4,

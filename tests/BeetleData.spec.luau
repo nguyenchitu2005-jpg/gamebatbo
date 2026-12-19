@@ -228,6 +228,10 @@ return {
 		end
 	end,
 
+	["BR1.2 US6.1 there are six hint keys"] = function()
+		Check.equal(BeetleData.hintKeys, { "forest", "beetle", "home", "feed", "duel", "shop" })
+	end,
+
 	["nothing in the catalogue can be changed"] = function()
 		Check.throws(function()
 			(BeetleData.tiers :: any).legendary.baseWeight = 50
