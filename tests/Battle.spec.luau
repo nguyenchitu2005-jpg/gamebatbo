@@ -274,7 +274,7 @@ return {
 			return table.concat(log, " "), duel
 		end
 
-		for seed = 1, 200 do
+		for seed = 1, 5000 do
 			local log, duel = run(seed)
 			local outcome, cause = Battle.endFor(duel, 1)
 			seen[outcome] = true

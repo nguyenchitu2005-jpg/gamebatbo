@@ -20,8 +20,8 @@ local Types = require(ReplicatedStorage.Shared.Types)
 
 type Item = { id: string, nameKey: string, coinPrice: number? }
 
-local RACKET_ORDER = { "wood", "bamboo", "iron", "silver" }
-local DECOR_ORDER = { "lantern", "bench", "plant", "rug", "well", "goldTree", "fountain" }
+local RACKET_ORDER = { "wood", "bamboo", "iron", "silver", "gold", "diamond" }
+local DECOR_ORDER = { "lantern", "bench", "plant", "rug", "well", "bonsai", "torii", "goldTree", "fountain" }
 local SKIN_ORDER = { "goldNet", "starNet" }
 local SHOP_HUD_ORDER = 3
 local LUCK_HUD_ORDER = 4
@@ -150,11 +150,11 @@ function ShopUI.openLuck(returnTo: string?)
 			Screen.clear(table_)
 			oddsRow(table_, 0, Strings.text("luck.species"), Strings.text("luck.base"), Strings.text("luck.boosted"))
 			local boosted: { [string]: number } = {}
-			for _, row in Spawn.speciesOdds(true) do
+			for _, row in Spawn.speciesOdds(true, workspace:GetAttribute("Weather") :: string?) do
 				boosted[row.speciesId] = row.percent
 			end
 			local tierId = ""
-			for index, row in Spawn.speciesOdds(false) do
+			for index, row in Spawn.speciesOdds(false, workspace:GetAttribute("Weather") :: string?) do
 				if row.tierId ~= tierId then
 					tierId = row.tierId
 					local tag = Interface.rarityTag(tierId)
@@ -185,6 +185,62 @@ function ShopUI.openLuck(returnTo: string?)
 	refreshShop()
 end
 
+-- The picture before each name in the Robux shop, by text key.
+local SHOP_PICTURES: { [string]: string } = {
+	["product.extraSpace"] = "📦",
+	["product.doubleXp"] = "⭐",
+	["product.luck30"] = "🍯",
+	["shop.cosmeticsRow"] = "🎨",
+}
+
+-- The picture before each item's name, by item id.
+local ITEM_PICTURES: { [string]: string } = {
+	wood = "🥅",
+	bamboo = "🎋",
+	iron = "⚙️",
+	silver = "🥈",
+	gold = "🥇",
+	diamond = "💎",
+	lantern = "🏮",
+	bench = "🪑",
+	plant = "🪴",
+	rug = "🍃",
+	well = "⛲",
+	bonsai = "🌳",
+	torii = "⛩️",
+	goldTree = "✨",
+	fountain = "💧",
+	goldNet = "🏆",
+	starNet = "🌟",
+}
+
+local function pictured(id: string, nameKey: string): string
+	return `{ITEM_PICTURES[id] or "🎁"}  {Strings.text(nameKey)}`
+end
+
+-- One line of a list: name, detail, status. Returns the row so the caller can add the status.
+local function itemRow(area: Instance, order: number, name: string, detail: string): Frame
+	local row = Screen.row(area, order)
+	row.BackgroundTransparency = 0
+	row.BackgroundColor3 = Theme.colors.white
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, Theme.corner)
+	corner.Parent = row
+	local edge = Instance.new("UIStroke")
+	edge.Color = Theme.wood
+	edge.Thickness = 2
+	edge.Parent = row
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 10), UDim.new(0, 10)
+	padding.PaddingLeft = UDim.new(0, 12)
+	padding.Parent = row
+	local title = Screen.text(row, 1, name)
+	title.Size = UDim2.fromScale(0.3, 0)
+	title.TextSize = Theme.bodySize + 4
+	Screen.text(row, 2, detail).Size = UDim2.fromScale(0.3, 0)
+	return row
+end
+
 -- M14
 function ShopUI.openRobux()
 	Hints.show("shop")
@@ -196,10 +252,8 @@ function ShopUI.openRobux()
 		local list = Screen.column(area, 1)
 
 		local function line(order: number, nameKey: string, infoKey: string): Frame
-			local row = Screen.row(list, order)
-			Screen.text(row, 1, Strings.text(nameKey)).Size = UDim2.fromScale(0.3, 0)
-			Screen.text(row, 2, Strings.text(infoKey)).Size = UDim2.fromScale(0.35, 0)
-			return row
+			local picture = SHOP_PICTURES[nameKey] or "✨"
+			return itemRow(list, order, `{picture}  {Strings.text(nameKey)}`, Strings.text(infoKey))
 		end
 
 		Screen.keepDrawn(body, function()
@@ -241,7 +295,9 @@ end
 -- The shop button and the honey clock of M1. The HUD is hidden during a duel (BR6.2).
 function ShopUI.start()
 	Interface.addHudItem("shopButton", SHOP_HUD_ORDER, function(slot)
-		Screen.button(slot, 0, "shop.hud", ShopUI.openRobux)
+		Screen.button(slot, 0, "shop.hud", function()
+			ShopUI.openShop(nil)
+		end)
 	end)
 	Interface.addHudItem("luckClock", LUCK_HUD_ORDER, function(slot)
 		local clock = Screen.button(slot, 0, "luck.hud", function()
@@ -280,14 +336,6 @@ local function addPrice(row: Frame, item: Item, kind: string, coins: number)
 	button.Text = Strings.text("shop.buy", { price = price })
 end
 
--- One line of a list: name, detail, status. Returns the row so the caller can add the status.
-local function itemRow(area: Instance, order: number, name: string, detail: string): Frame
-	local row = Screen.row(area, order)
-	Screen.text(row, 1, name).Size = UDim2.fromScale(0.3, 0)
-	Screen.text(row, 2, detail).Size = UDim2.fromScale(0.3, 0)
-	return row
-end
-
 -- Where in the home a decoration stands, or nil.
 local function slotOf(profile: Types.ClientProfile, cosmeticId: string): number?
 	for slot, id in profile.decorSlots do
@@ -309,6 +357,7 @@ function ShopUI.openShop(returnTo: string?)
 		Screen.button(tabs, 2, "shop.tabDecor", function()
 			ShopUI.openCosmetics("coinShop")
 		end)
+		Screen.button(tabs, 3, "shop.tabRobux", ShopUI.openRobux)
 		local list = Screen.column(area, 1)
 		Screen.text(area, 2, Strings.text("shop.rarityNote")).TextColor3 = Theme.colors.inkSoft
 
@@ -321,10 +370,10 @@ function ShopUI.openShop(returnTo: string?)
 			Screen.clear(list)
 			for index, id in RACKET_ORDER do
 				local racket = BeetleData.rackets[id]
-				local zone = if racket.hitZoneBonus > 0
-					then Strings.text("shop.zoneBonus", { percent = math.round(racket.hitZoneBonus * 100) })
+				local zone = if racket.catchBonus > 0
+					then Strings.text("shop.zoneBonus", { percent = math.round(racket.catchBonus * 100) })
 					else Strings.text("shop.zoneBase")
-				local row = itemRow(list, index, Strings.text(racket.nameKey), zone)
+				local row = itemRow(list, index, pictured(id, racket.nameKey), zone)
 				if profile.activeRacket == id then
 					Screen.text(row, 3, Strings.text("shop.inUse")).Size = UDim2.fromScale(0.3, 0)
 				elseif racket.coinPrice == nil or profile.ownedRackets[id] then
@@ -378,7 +427,7 @@ function ShopUI.openCosmetics(returnTo: string?)
 			if tab == "skins" then
 				for index, id in SKIN_ORDER do
 					local item = BeetleData.cosmetics[id]
-					local row = itemRow(list, index, Strings.text(item.nameKey), priceText(item))
+					local row = itemRow(list, index, pictured(id, item.nameKey), priceText(item))
 					if not ProfileRules.ownsCosmetic(profile, id) then
 						robuxButton(row, 3, item.productKey :: string)
 					elseif profile.activeRacketSkin == id then
@@ -402,7 +451,7 @@ function ShopUI.openCosmetics(returnTo: string?)
 			end
 			for index, id in DECOR_ORDER do
 				local item = BeetleData.cosmetics[id]
-				local row = itemRow(list, index, Strings.text(item.nameKey), priceText(item))
+				local row = itemRow(list, index, pictured(id, item.nameKey), priceText(item))
 				if not ProfileRules.ownsCosmetic(profile, id) then
 					if item.productKey then
 						robuxButton(row, 3, item.productKey)

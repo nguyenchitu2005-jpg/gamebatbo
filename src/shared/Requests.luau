@@ -22,6 +22,8 @@ Requests.rules = {
 	["profile.get"] = { fields = {}, perSecond = 2 },
 	["profile.retry"] = { fields = {}, perSecond = 1 },
 	["catch.swing"] = { fields = { wildId = "string" }, perSecond = 5 },
+	-- Which of the own beetles is in the hand; none puts it away.
+	["beetle.hold"] = { fields = { beetleId = "string?" }, perSecond = 5 },
 	-- U3. None names another player or home, and none carries a price, an amount or a level (BR2.5).
 	["home.goTo"] = { fields = {}, perSecond = 1 },
 	["shelf.place"] = { fields = { beetleId = "string", shelf = "number" }, perSecond = 5 },
@@ -47,6 +49,16 @@ Requests.rules = {
 	["shop.status"] = { fields = {}, perSecond = 1 },
 	["shop.buy"] = { fields = { productKey = "string" }, perSecond = 1 },
 	-- U6.
+	-- The quest and its reward are known to the server.
+	-- Gifts and trades. The server holds the offers and checks every beetle in them.
+	["trade.invite"] = { fields = { toUserId = "number" }, perSecond = 1 },
+	["trade.answer"] = { fields = { accept = "boolean" }, perSecond = 2 },
+	["trade.offer"] = { fields = { beetleId = "string" }, perSecond = 5 },
+	["trade.confirm"] = { fields = { version = "number" }, perSecond = 2 },
+	["trade.cancel"] = { fields = {}, perSecond = 2 },
+	["beetle.favorite"] = { fields = { beetleId = "string", on = "boolean" }, perSecond = 5 },
+	["hotbar.set"] = { fields = { slot = "number", item = "string" }, perSecond = 5 },
+	["quest.claim"] = { fields = {}, perSecond = 1 },
 	["hint.seen"] = { fields = { hintKey = "hintKey" }, perSecond = 5 },
 } :: { [string]: Rule }
 

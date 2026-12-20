@@ -15,7 +15,7 @@ local Theme = require("./Theme")
 local CHECK_SECONDS = 0.5
 local HOME_COUNT = 12
 local BEETLE_TAG = "ShelfBeetle" -- set by the server on every beetle on a shelf
-local NAME_DISTANCE = 30 -- studs; farther away the name tags would pile up
+local NAME_DISTANCE = 45 -- studs; farther away the name tags would pile up
 
 local myNumber: number? = nil
 local standingIn: Model? = nil
@@ -42,6 +42,12 @@ end
 -- True when the player stands inside the footprint of their own home.
 function HomeWorld.isAtMine(): boolean
 	return standingIn ~= nil and standingIn == HomeWorld.mine()
+end
+
+-- The folder of shelf parts of the own home.
+function HomeWorld.myShelves(): Instance?
+	local home = HomeWorld.mine()
+	return if home then home:FindFirstChild("Shelves") else nil
 end
 
 -- The beetles on a home's shelves, as the server built them, by shelf number.
@@ -115,17 +121,26 @@ end
 
 -- Species, tier, stars and level above a shelf beetle (BR2.6), in this player's language.
 local function nameBeetle(model: Instance)
-	local part = model:FindFirstChildWhichIsA("BasePart", true)
+	-- The tag can arrive before the parts of the model do.
+	local part = model:WaitForChild("Body", 10)
 	local speciesId, level = model:GetAttribute("SpeciesId"), model:GetAttribute("Level")
 	if not part or type(speciesId) ~= "string" or type(level) ~= "number" then
 		return
 	end
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "NameTag"
-	tag.Size = UDim2.fromOffset(160, 48)
+	tag.Size = UDim2.fromOffset(170, 76)
 	tag.StudsOffsetWorldSpace = Vector3.new(0, 2.5, 0)
 	tag.MaxDistance = NAME_DISTANCE
-	local label = Interface.label(Screen.describe({ speciesId = speciesId, level = level, xp = 0 }))
+	local lines = { Screen.describe({ speciesId = speciesId, level = level, xp = 0 }) }
+	local weight, rate = model:GetAttribute("Weight"), model:GetAttribute("CoinsPerSecond")
+	if type(weight) == "number" then
+		table.insert(lines, Strings.text("beetle.weight", { kg = string.format("%.2f", weight) }))
+	end
+	if type(rate) == "number" then
+		table.insert(lines, Strings.text("shelf.rate", { coins = string.format("%.2f", rate) }))
+	end
+	local label = Interface.label(table.concat(lines, "\n"))
 	label.Size = UDim2.fromScale(1, 1)
 	label.AutomaticSize = Enum.AutomaticSize.None
 	label.TextScaled = true
@@ -138,7 +153,7 @@ end
 function HomeWorld.start()
 	CollectionService:GetInstanceAddedSignal(BEETLE_TAG):Connect(nameBeetle)
 	for _, model in CollectionService:GetTagged(BEETLE_TAG) do
-		nameBeetle(model)
+		task.spawn(nameBeetle, model)
 	end
 	Network.on("home.assigned", function(payload: { homeNumber: number })
 		myNumber = payload.homeNumber

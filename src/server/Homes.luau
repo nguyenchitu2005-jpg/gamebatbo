@@ -33,6 +33,8 @@ type Change = (profile: Types.Profile, payload: any, lockedBeetleId: string?) ->
 local HOME_COUNT = 12
 local CHARACTER_LIFT = 3 -- from the floor to the middle of a character
 local ROOT_WAIT_SECONDS = 10
+local SHELF_SIZE = 0.75 -- of the full size, so that the largest beetle stays inside its glass case
+local LYING = CFrame.Angles(-math.pi / 2, 0, 0) -- on its legs, the head towards the visitor
 
 -- HomeWorld on the client reads these names.
 local BEETLE_TAG = "ShelfBeetle"
@@ -54,23 +56,41 @@ end
 
 -- Building
 
+-- The shelf itself and the glass case the place file may put in it, under "Case".
+local function shelfParts(shelf: BasePart): { BasePart }
+	local parts = { shelf }
+	local case = shelf:FindFirstChild("Case")
+	for _, child in if case then case:GetChildren() else {} do
+		if child:IsA("BasePart") then
+			table.insert(parts, child)
+		end
+	end
+	return parts
+end
+
 local function setShelfShown(shelf: BasePart, isShown: boolean)
-	shelf.Transparency = if isShown then shelfTransparency[shelf] else 1
+	for _, part in shelfParts(shelf) do
+		part.Transparency = if isShown then shelfTransparency[part] else 1
+		part.CanQuery = isShown -- a hidden case must not stop a click on the one behind it
+	end
 	shelf.CanCollide = isShown
 end
 
 -- Puts `model` on top of `part`, facing the same way, and keeps it from getting in anyone's way.
-local function standOn(model: Model, part: BasePart)
+local function standOn(model: Model, part: BasePart, pose: CFrame?)
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = true
 			descendant.CanCollide = false
 		end
 	end
-	model:PivotTo(part.CFrame)
+	local facing = if pose then part.CFrame * pose else part.CFrame
+	model:PivotTo(facing)
 	local box, size = model:GetBoundingBox()
 	local top = part.Position.Y + part.Size.Y / 2
-	model:PivotTo(part.CFrame + Vector3.new(0, top - (box.Position.Y - size.Y / 2), 0))
+	-- The box is turned with the model, so its height is measured along the world's up.
+	local up = box:VectorToObjectSpace(Vector3.yAxis):Abs()
+	model:PivotTo(facing + Vector3.new(0, top - (box.Position.Y - size:Dot(up) / 2), 0))
 end
 
 -- Nil for a species this version does not know. Visitors read species and level from the attributes.
@@ -81,9 +101,11 @@ local function buildBeetle(beetle: Types.Beetle): Model?
 	end
 	local model = (ReplicatedStorage.BeetleModels :: any)[species.modelName]:Clone() :: Model
 	model.Name = "Beetle"
-	model:ScaleTo(Progression.sizeOf(beetle.level))
+	model:ScaleTo(Progression.sizeOf(beetle.level) * SHELF_SIZE)
 	model:SetAttribute("SpeciesId", beetle.speciesId)
 	model:SetAttribute("Level", beetle.level)
+	model:SetAttribute("Weight", beetle.weight)
+	model:SetAttribute("CoinsPerSecond", Progression.coinsPerMinute(beetle) / 60)
 	model:AddTag(BEETLE_TAG)
 	return model
 end
@@ -110,7 +132,7 @@ local function show(home: Home, part: BasePart, key: string?, build: () -> Model
 	end
 	local model = if key then build() else nil
 	if key and model then
-		standOn(model, part)
+		standOn(model, part, if model:HasTag(BEETLE_TAG) then LYING else nil)
 		model.Parent = part
 		home.shown[part] = { key = key, model = model }
 	end
@@ -391,7 +413,9 @@ local function readMap()
 	assert(#missing == 0, `The place file has no {table.concat(missing, ", ")}`)
 	for _, home in homes do
 		for number, shelf in home.shelves do
-			shelfTransparency[shelf] = shelf.Transparency
+			for _, part in shelfParts(shelf) do
+				shelfTransparency[part] = part.Transparency
+			end
 			setShelfShown(shelf, number <= BeetleData.shelfCount.base)
 		end
 	end

@@ -4,15 +4,15 @@ local BeetleData = require("../src/shared/BeetleData")
 local Check = require("./Check")
 
 return {
-	["BR1.1 there are 12 species, 4, 3, 2, 2 and 1 per tier"] = function()
+	["BR1.1 there are 20 species, 6, 5, 4, 3 and 2 per tier"] = function()
 		local counts: { [string]: number } = {}
 		local total = 0
 		for _, species in BeetleData.species do
 			counts[species.tierId] = (counts[species.tierId] or 0) + 1
 			total += 1
 		end
-		Check.equal(total, 12)
-		Check.equal(counts, { common = 4, uncommon = 3, rare = 2, epic = 2, legendary = 1 })
+		Check.equal(total, 20)
+		Check.equal(counts, { common = 6, uncommon = 5, rare = 4, epic = 3, legendary = 2 })
 	end,
 
 	["every species is the one from the design, in its tier"] = function()
@@ -33,6 +33,14 @@ return {
 			rhino = "epic",
 			atlas = "epic",
 			hercules = "legendary",
+			firefly = "common",
+			ground = "common",
+			leaf = "uncommon",
+			blister = "uncommon",
+			goliath = "rare",
+			violin = "rare",
+			giraffe = "epic",
+			scarab = "legendary",
 		})
 	end,
 
@@ -53,6 +61,14 @@ return {
 		local expected: { [string]: { number } } = {
 			ladybird = { 110, 90 },
 			dung = { 120, 80 },
+			firefly = { 95, 105 },
+			ground = { 105, 95 },
+			leaf = { 105, 100 },
+			blister = { 100, 105 },
+			goliath = { 120, 90 },
+			violin = { 95, 115 },
+			giraffe = { 100, 115 },
+			scarab = { 115, 105 },
 			click = { 90, 110 },
 			chafer = { 100, 100 },
 			longhorn = { 95, 110 },
@@ -102,34 +118,36 @@ return {
 		end
 	end,
 
-	["BR1.2 weights are 60, 25, 10, 4, 1 and luck doubles them from Rare up"] = function()
+	["BR1.2 weights are 70, 20, 7, 2.5, 0.5 and luck doubles them from Rare up"] = function()
 		local weights, luck = {}, {}
 		for index, tierId in BeetleData.tierOrder do
 			weights[index] = BeetleData.tiers[tierId].baseWeight
 			luck[index] = BeetleData.tiers[tierId].luckMultiplier
 		end
-		Check.equal(weights, { 60, 25, 10, 4, 1 })
+		Check.equal(weights, { 70, 20, 7, 2.5, 0.5 })
 		Check.equal(luck, { 1, 1, 2, 2, 2 })
 	end,
 
-	["BR3.3 hit zones are 30, 24, 18, 13 and 9 percent"] = function()
-		local widths = {}
+	["BR3.3 catch chances are 85, 70, 55, 40 and 25 percent"] = function()
+		local chances = {}
 		for index, tierId in BeetleData.tierOrder do
-			widths[index] = BeetleData.tiers[tierId].hitZoneWidth
+			chances[index] = BeetleData.tiers[tierId].catchChance
 		end
-		Check.equal(widths, { 0.3, 0.24, 0.18, 0.13, 0.09 })
+		Check.equal(chances, { 0.85, 0.7, 0.55, 0.4, 0.25 })
 	end,
 
 	["BR3.3 the four rackets have the agreed prices and bonuses"] = function()
 		local rackets = {}
 		for id, racket in BeetleData.rackets do
-			rackets[id] = { price = racket.coinPrice, bonus = racket.hitZoneBonus }
+			rackets[id] = { price = racket.coinPrice, bonus = racket.catchBonus }
 		end
 		Check.equal(rackets, {
 			wood = { bonus = 0 },
 			bamboo = { price = 300, bonus = 0.05 },
 			iron = { price = 2000, bonus = 0.1 },
 			silver = { price = 8000, bonus = 0.15 },
+			gold = { price = 20000, bonus = 0.2 },
+			diamond = { price = 50000, bonus = 0.25 },
 		})
 	end,
 
@@ -153,7 +171,10 @@ return {
 				prices[id] = cosmetic.coinPrice
 			end
 		end
-		Check.equal(prices, { lantern = 300, bench = 500, plant = 800, rug = 1200, well = 2500 })
+		Check.equal(
+			prices,
+			{ lantern = 300, bench = 500, plant = 800, rug = 1200, well = 2500, bonsai = 1800, torii = 4000 }
+		)
 	end,
 
 	["a cosmetic is sold for coins or for Robux, never both"] = function()

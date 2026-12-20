@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
 local Gateway = require("./Gateway")
+local Hands = require("./Hands")
 local PlayerData = require("./PlayerData")
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 local Spawn = require(ReplicatedStorage.Shared.Spawn)
@@ -17,9 +18,10 @@ type Cause = "caught" | "fast" | "near" | "misses" | "timeout"
 type WildBeetle = {
 	wildId: string,
 	speciesId: string,
+	weight: number,
 	spot: BasePart,
 	alertLevel: number,
-	barStartedAt: number?, -- nil while the owner is out of reach
+	isReady: boolean, -- the owner is close enough to swing
 	missCount: number,
 	spawnedAt: number,
 }
@@ -86,37 +88,48 @@ local function measureSpeed(owner: Owner, position: Vector3?, now: number)
 	owner.speed = if seconds > 0 then walked / seconds else 0
 end
 
-local function pickSpot(owner: Owner, position: Vector3): BasePart?
+local function pickSpot(owner: Owner, position: Vector3, habitat: string): BasePart?
 	local taken: { [BasePart]: boolean } = {}
 	for _, wild in owner.beetles do
 		taken[wild.spot] = true
 	end
-	local free = {}
+	local free, anywhere = {}, {}
 	for _, spot in spots do
 		if not taken[spot] and distanceTo(position, spot) >= spawning.minDistance then
-			table.insert(free, spot)
+			table.insert(anywhere, spot)
+			if spot:GetAttribute("Habitat") == habitat then
+				table.insert(free, spot)
+			end
 		end
+	end
+	if #free == 0 then
+		free = anywhere -- every spot of its habitat is taken or too close
 	end
 	return if #free > 0 then free[random:NextInteger(1, #free)] else nil
 end
 
 local function spawnBeetle(owner: Owner, position: Vector3?, now: number)
 	local profile = PlayerData.read(owner.player)
+	local function roll(): number
+		return random:NextNumber()
+	end
+	local speciesId = if profile
+		then Spawn.rollSpecies(profile.luckSecondsLeft > 0, roll, workspace:GetAttribute("Weather") :: string?)
+		else nil
 	-- Without a character there is no distance to keep (BR1.4), so it waits for one.
-	local spot = if position then pickSpot(owner, position) else nil
-	if not profile or not spot then
+	local spot = if position and speciesId then pickSpot(owner, position, BeetleData.habitats[speciesId]) else nil
+	if not speciesId or not spot then
 		table.insert(owner.spawnsDueAt, now + spawning.respawnSeconds)
 		return
 	end
 	lastWildNumber += 1
 	local wild: WildBeetle = {
 		wildId = `w{lastWildNumber}`,
-		speciesId = Spawn.rollSpecies(profile.luckSecondsLeft > 0, function()
-			return random:NextNumber()
-		end),
+		speciesId = speciesId,
+		weight = Spawn.rollWeight(BeetleData.species[speciesId].tierId, roll),
 		spot = spot,
 		alertLevel = 0,
-		barStartedAt = nil,
+		isReady = false,
 		missCount = 0,
 		spawnedAt = now,
 	}
@@ -149,13 +162,16 @@ local function stepBeetle(owner: Owner, wild: WildBeetle, distance: number, now:
 	elseif distance > alert.noticeDistance and now - wild.spawnedAt >= spawning.lifetimeSeconds then
 		removeBeetle(owner, wild, "timeout", now)
 	elseif distance > swinging.stopDistance then
-		if wild.barStartedAt then
-			wild.barStartedAt = nil
-			Gateway.notify(owner.player, "wild.bar", { wildId = wild.wildId }) -- no start: the bar is off
+		if wild.isReady then
+			wild.isReady = false
+			Gateway.notify(owner.player, "wild.ready", { wildId = wild.wildId, ready = false })
 		end
-	elseif distance <= swinging.startDistance and not wild.barStartedAt then
-		wild.barStartedAt = now
-		Gateway.notify(owner.player, "wild.bar", { wildId = wild.wildId, startedAt = now })
+	elseif distance <= swinging.startDistance and not wild.isReady then
+		wild.isReady = true
+		PlayerData.update(owner.player, function(profile)
+			return ProfileRules.sawSpecies(profile, wild.speciesId)
+		end)
+		Gateway.notify(owner.player, "wild.ready", { wildId = wild.wildId, ready = true })
 	end
 end
 
@@ -199,8 +215,7 @@ function Forest.swing(player: Player, payload: { wildId: string }): Types.Result
 	if not wild then
 		return { ok = false, reason = "notFound" } -- the same answer for another player's beetle (BR1.3)
 	end
-	local startedAt = wild.barStartedAt
-	if not startedAt or distanceTo(positionOf(player), wild.spot) > swinging.stopDistance then
+	if not wild.isReady or distanceTo(positionOf(player), wild.spot) > swinging.stopDistance then
 		return { ok = false, reason = "tooFar" }
 	end
 	local used, capacity = ProfileRules.bagUsage(profile)
@@ -210,15 +225,23 @@ function Forest.swing(player: Player, payload: { wildId: string }): Types.Result
 
 	local now = workspace:GetServerTimeNow()
 	local tierId = BeetleData.species[wild.speciesId].tierId
-	if Spawn.isHit(startedAt, now, player:GetNetworkPing(), tierId, profile.activeRacket) then
+	-- The other players see the net swing from this. In reach, so there is a character.
+	local character = player.Character :: Model
+	character:SetAttribute("SwingAt", now)
+	if random:NextNumber() < Spawn.catchChance(tierId, profile.activeRacket, wild.alertLevel) then
 		-- Nothing from here to the removal may wait, or the same beetle could be caught twice (BR4.3).
 		local added = PlayerData.update(player, function(open)
-			return ProfileRules.addBeetle(open, wild.speciesId)
+			local result = ProfileRules.addBeetle(open, wild.speciesId, wild.weight)
+			if result.ok then
+				ProfileRules.autoSlot(open, result.value :: string)
+			end
+			return result
 		end)
 		if not added.ok then
 			return added
 		end
 		removeBeetle(owner, wild, "caught", now)
+		Hands.hold(player, added.value)
 		return { ok = true, value = { hit = true, beetleId = added.value } }
 	end
 

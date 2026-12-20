@@ -29,6 +29,9 @@ function ProfileRules.newProfile(): Types.Profile
 		rewardedDuels = {},
 		seenHints = {},
 		funnelSteps = {},
+		quest = { index = 1, progress = 0 },
+		hotbar = { "", "", "", "" },
+		journal = {},
 	}
 end
 
@@ -56,6 +59,9 @@ function ProfileRules.toClient(profile: Types.Profile): Types.ClientProfile
 		ownedPasses = profile.ownedPasses,
 		luckSecondsLeft = profile.luckSecondsLeft,
 		seenHints = profile.seenHints,
+		quest = profile.quest,
+		hotbar = profile.hotbar,
+		journal = profile.journal,
 	})
 end
 
@@ -101,7 +107,83 @@ function ProfileRules.bagUsage(
 end
 
 -- Puts a newly caught beetle in the bag and returns its beetleId.
-function ProfileRules.addBeetle(profile: Types.Profile, speciesId: string): Types.Result<string>
+-- The quest the profile is on. An index past the list, from a newer version, starts over.
+function ProfileRules.currentQuest(profile: Types.Profile | Types.ClientProfile): BeetleData.Quest
+	return BeetleData.quests[profile.quest.index] or BeetleData.quests[1]
+end
+
+local function countForQuest(profile: Types.Profile, event: string)
+	local quest = ProfileRules.currentQuest(profile)
+	if quest.event == event then
+		profile.quest.progress = math.min(profile.quest.progress + 1, quest.target)
+	end
+end
+
+-- The player has come close to one of this species. Returns whether it is new to the journal.
+function ProfileRules.sawSpecies(profile: Types.Profile, speciesId: string): Types.Result<boolean>
+	if profile.journal[speciesId] or not BeetleData.species[speciesId] then
+		return { ok = true, value = false }
+	end
+	local journal = table.clone(profile.journal)
+	journal[speciesId] = 0
+	profile.journal = journal
+	return { ok = true, value = true }
+end
+
+-- A favourite cannot be let go or traded away by mistake.
+function ProfileRules.setFavorite(profile: Types.Profile, beetleId: string, isFavorite: boolean): Types.Result<nil>
+	local beetle = profile.beetles[beetleId]
+	if not beetle then
+		return { ok = false, reason = "notFound" }
+	end
+	beetle.favorite = if isFavorite then true else nil
+	return { ok = true }
+end
+
+-- Puts a racket or a beetle of the player into a slot, or empties it with "". An item is in one slot only.
+function ProfileRules.setSlot(profile: Types.Profile, slot: number, item: string): Types.Result<nil>
+	if slot % 1 ~= 0 or slot < 1 or slot > BeetleData.hotbarSlots then
+		return { ok = false, reason = "badRequest" }
+	end
+	if item ~= "" and not profile.beetles[item] and not profile.ownedRackets[item] then
+		return { ok = false, reason = "notFound" }
+	end
+	-- A new table, so the client copy taken before this keeps the old one.
+	local slots = table.clone(profile.hotbar)
+	for index = 1, BeetleData.hotbarSlots do
+		if item ~= "" and slots[index] == item then
+			slots[index] = ""
+		end
+	end
+	slots[slot] = item
+	profile.hotbar = slots
+	return { ok = true }
+end
+
+-- A fresh catch takes the first free slot, if there is one. A slot whose beetle is gone is free.
+function ProfileRules.autoSlot(profile: Types.Profile, beetleId: string): Types.Result<nil>
+	for slot = 1, BeetleData.hotbarSlots do
+		local item = profile.hotbar[slot]
+		if item == "" or (not profile.beetles[item] and not profile.ownedRackets[item]) then
+			return ProfileRules.setSlot(profile, slot, beetleId)
+		end
+	end
+	return { ok = true }
+end
+
+-- Pays the finished quest and moves on to the next one. Returns the coins paid.
+function ProfileRules.claimQuest(profile: Types.Profile): Types.Result<number>
+	local quest = ProfileRules.currentQuest(profile)
+	if profile.quest.progress < quest.target then
+		return { ok = false, reason = "notFinished" }
+	end
+	ProfileRules.addCoins(profile, quest.coins)
+	-- A new table, so the client copy taken before this keeps the old one.
+	profile.quest = { index = profile.quest.index % #BeetleData.quests + 1, progress = 0 }
+	return { ok = true, value = quest.coins }
+end
+
+function ProfileRules.addBeetle(profile: Types.Profile, speciesId: string, weight: number?): Types.Result<string>
 	if not speciesId or not BeetleData.species[speciesId] then
 		return { ok = false, reason = "notFound" }
 	end
@@ -111,7 +193,15 @@ function ProfileRules.addBeetle(profile: Types.Profile, speciesId: string): Type
 	end
 	local beetleId = `b{profile.nextBeetleNumber}`
 	profile.nextBeetleNumber += 1
-	profile.beetles[beetleId] = { speciesId = speciesId, level = 1, xp = 0 }
+	profile.beetles[beetleId] = { speciesId = speciesId, level = 1, xp = 0, weight = weight }
+	-- A new table, so the client copy taken before this keeps the old one.
+	local journal = table.clone(profile.journal)
+	journal[speciesId] = (journal[speciesId] or 0) + 1
+	profile.journal = journal
+	countForQuest(profile, "catch")
+	if BeetleData.tiers[BeetleData.species[speciesId].tierId].stars >= 3 then
+		countForQuest(profile, "catchRare")
+	end
 	return { ok = true, value = beetleId }
 end
 
@@ -204,6 +294,7 @@ function ProfileRules.feed(
 	end
 	local gained = Progression.gainedXp(food.xp, profile.ownedPasses.doubleXp == true)
 	beetle.level, beetle.xp = Progression.addXp(beetle.level, beetle.xp, gained)
+	countForQuest(profile, "feed")
 	return { ok = true, value = beetle.level }
 end
 
@@ -219,6 +310,9 @@ function ProfileRules.release(profile: Types.Profile, beetleId: string, lockedBe
 	end
 	if beetle.shelf ~= nil then
 		return { ok = false, reason = "shelfTaken" }
+	end
+	if beetle.favorite then
+		return { ok = false, reason = "favorite" }
 	end
 	local coins = Progression.releaseCoins(beetle)
 	profile.beetles[beetleId] = nil

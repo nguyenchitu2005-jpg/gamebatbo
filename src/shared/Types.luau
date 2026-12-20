@@ -2,7 +2,10 @@
 -- Types shared by the server, the client and the tests. Declared once, here.
 
 export type Reason =
-	"notReady"
+	"notFinished"
+	| "notAllowed"
+	| "favorite"
+	| "notReady"
 	| "badRequest"
 	| "tooFast"
 	| "notFound"
@@ -35,8 +38,11 @@ export type Beetle = {
 	level: number,
 	xp: number, -- counted from the start of the current level
 	shelf: number?, -- nil while the beetle is in the bag
+	weight: number?, -- kilograms; a beetle from before weights has none
+	favorite: boolean?, -- cannot be let go or traded
 }
 
+export type QuestProgress = { index: number, progress: number }
 export type ReceiptRecord = { purchaseId: string, productKey: string, grantedAt: number }
 export type RewardedDuel = { duelId: string, opponentUserId: number, rewardedAt: number }
 
@@ -58,6 +64,9 @@ export type Profile = {
 	rewardedDuels: { RewardedDuel }, -- the last 60 minutes only
 	seenHints: { [string]: boolean },
 	funnelSteps: { [string]: boolean },
+	quest: QuestProgress,
+	hotbar: { string }, -- what stands in each slot: a racket id, a beetle id or ""
+	journal: { [string]: number }, -- by species: 0 once seen, else how many were caught
 }
 
 -- The part of the profile the client needs. Only ProfileRules.toClient creates it.
@@ -72,12 +81,18 @@ export type ClientProfile = {
 	ownedPasses: { [string]: boolean },
 	luckSecondsLeft: number,
 	seenHints: { [string]: boolean },
+	quest: QuestProgress,
+	hotbar: { string }, -- what stands in each slot: a racket id, a beetle id or ""
+	journal: { [string]: number },
 }
 
 local Types = {}
 
 -- Every Reason again, as data, so the tests can check that each one has text.
 Types.REASONS = {
+	"notFinished",
+	"notAllowed",
+	"favorite",
 	"notReady",
 	"badRequest",
 	"tooFast",

@@ -9,7 +9,7 @@ export type Tier = {
 	stars: number,
 	baseWeight: number,
 	luckMultiplier: number,
-	hitZoneWidth: number, -- share of the timing bar
+	catchChance: number, -- of one swing at a calm beetle with the plain net
 }
 export type Species = {
 	id: string,
@@ -18,7 +18,7 @@ export type Species = {
 	modelName: string, -- in ReplicatedStorage.BeetleModels
 	stats: { health: number, attack: number },
 }
-export type Racket = { id: string, nameKey: string, coinPrice: number?, hitZoneBonus: number }
+export type Racket = { id: string, nameKey: string, coinPrice: number?, catchBonus: number }
 export type Food = { id: string, nameKey: string, coinPrice: number, xp: number }
 export type Cosmetic = {
 	id: string,
@@ -27,6 +27,7 @@ export type Cosmetic = {
 	coinPrice: number?, -- exactly one of the two
 	productKey: string?, -- a Robux pass
 }
+export type Quest = { event: string, target: number, coins: number }
 export type Product = {
 	key: string,
 	nameKey: string,
@@ -51,41 +52,41 @@ return frozenCopy({
 			id = "common",
 			nameKey = "tier.common",
 			stars = 1,
-			baseWeight = 60,
+			baseWeight = 70,
 			luckMultiplier = 1,
-			hitZoneWidth = 0.3,
+			catchChance = 0.85,
 		},
 		uncommon = {
 			id = "uncommon",
 			nameKey = "tier.uncommon",
 			stars = 2,
-			baseWeight = 25,
+			baseWeight = 20,
 			luckMultiplier = 1,
-			hitZoneWidth = 0.24,
+			catchChance = 0.7,
 		},
 		rare = {
 			id = "rare",
 			nameKey = "tier.rare",
 			stars = 3,
-			baseWeight = 10,
+			baseWeight = 7,
 			luckMultiplier = 2,
-			hitZoneWidth = 0.18,
+			catchChance = 0.55,
 		},
 		epic = {
 			id = "epic",
 			nameKey = "tier.epic",
 			stars = 4,
-			baseWeight = 4,
+			baseWeight = 2.5,
 			luckMultiplier = 2,
-			hitZoneWidth = 0.13,
+			catchChance = 0.4,
 		},
 		legendary = {
 			id = "legendary",
 			nameKey = "tier.legendary",
 			stars = 5,
-			baseWeight = 1,
+			baseWeight = 0.5,
 			luckMultiplier = 2,
-			hitZoneWidth = 0.09,
+			catchChance = 0.25,
 		},
 	} :: { [string]: Tier },
 
@@ -102,6 +103,14 @@ return frozenCopy({
 		rhino = species("rhino", "epic", 110, 105),
 		atlas = species("atlas", "epic", 105, 110),
 		hercules = species("hercules", "legendary", 110, 110),
+		firefly = species("firefly", "common", 95, 105),
+		ground = species("ground", "common", 105, 95),
+		leaf = species("leaf", "uncommon", 105, 100),
+		blister = species("blister", "uncommon", 100, 105),
+		goliath = species("goliath", "rare", 120, 90),
+		violin = species("violin", "rare", 95, 115),
+		giraffe = species("giraffe", "epic", 100, 115),
+		scarab = species("scarab", "legendary", 115, 105),
 	} :: { [string]: Species },
 
 	-- Times in seconds.
@@ -129,10 +138,12 @@ return frozenCopy({
 
 	startingRacketId = "wood",
 	rackets = {
-		wood = { id = "wood", nameKey = "racket.wood", hitZoneBonus = 0 },
-		bamboo = { id = "bamboo", nameKey = "racket.bamboo", coinPrice = 300, hitZoneBonus = 0.05 },
-		iron = { id = "iron", nameKey = "racket.iron", coinPrice = 2000, hitZoneBonus = 0.1 },
-		silver = { id = "silver", nameKey = "racket.silver", coinPrice = 8000, hitZoneBonus = 0.15 },
+		wood = { id = "wood", nameKey = "racket.wood", catchBonus = 0 },
+		bamboo = { id = "bamboo", nameKey = "racket.bamboo", coinPrice = 300, catchBonus = 0.05 },
+		iron = { id = "iron", nameKey = "racket.iron", coinPrice = 2000, catchBonus = 0.1 },
+		silver = { id = "silver", nameKey = "racket.silver", coinPrice = 8000, catchBonus = 0.15 },
+		gold = { id = "gold", nameKey = "racket.gold", coinPrice = 20000, catchBonus = 0.2 },
+		diamond = { id = "diamond", nameKey = "racket.diamond", coinPrice = 50000, catchBonus = 0.25 },
 	} :: { [string]: Racket },
 
 	-- Going from level n to n + 1 takes xpPerLevel * (n + 1). Size is 1 at level 1.
@@ -162,6 +173,8 @@ return frozenCopy({
 		plant = { id = "plant", nameKey = "decor.plant", kind = "decor", coinPrice = 800 },
 		rug = { id = "rug", nameKey = "decor.rug", kind = "decor", coinPrice = 1200 },
 		well = { id = "well", nameKey = "decor.well", kind = "decor", coinPrice = 2500 },
+		bonsai = { id = "bonsai", nameKey = "decor.bonsai", kind = "decor", coinPrice = 1800 },
+		torii = { id = "torii", nameKey = "decor.torii", kind = "decor", coinPrice = 4000 },
 		goldTree = { id = "goldTree", nameKey = "decor.goldTree", kind = "decor", productKey = "goldTree" },
 		fountain = { id = "fountain", nameKey = "decor.fountain", kind = "decor", productKey = "fountain" },
 		goldNet = { id = "goldNet", nameKey = "skin.goldNet", kind = "racketSkin", productKey = "goldNet" },
@@ -197,24 +210,155 @@ return frozenCopy({
 		respawnSeconds = 4,
 		lifetimeSeconds = 90,
 	},
+	-- Where each species lives: the flower meadow by the gate, the old grove behind it, or the deep forest.
+	habitats = {
+		ladybird = "meadow",
+		chafer = "meadow",
+		leaf = "meadow",
+		blister = "meadow",
+		firefly = "meadow",
+		dung = "grove",
+		click = "grove",
+		longhorn = "grove",
+		weevil = "grove",
+		ground = "grove",
+		stag = "grove",
+		rhino = "grove",
+		violin = "grove",
+		giraffe = "grove",
+		tiger = "jungle",
+		jewel = "jungle",
+		atlas = "jungle",
+		hercules = "jungle",
+		goliath = "jungle",
+		scarab = "jungle",
+	} :: { [string]: string },
+
+	-- The weather changes on its own. Its favourites come `weatherBoost` times as often as the other
+	-- species of their own tier; the odds of the tiers never change.
+	weatherSeconds = 240,
+	weatherBoost = 3,
+	weatherOrder = { "sunny", "rain", "fog", "night" },
+	weathers = {
+		sunny = { "ladybird", "leaf", "jewel", "scarab", "tiger" },
+		rain = { "dung", "click", "weevil", "violin", "goliath" },
+		fog = { "longhorn", "ground", "stag", "atlas", "giraffe" },
+		night = { "firefly", "rhino", "hercules", "chafer", "blister" },
+	} :: { [string]: { string } },
+
+	-- The weight of a wild beetle in kilograms, anywhere between the two.
+	weights = {
+		common = { 0.1, 0.6 },
+		uncommon = { 0.2, 1 },
+		rare = { 0.5, 1.8 },
+		epic = { 1, 3 },
+		legendary = { 1.5, 4 },
+	} :: { [string]: { number } },
+
+	hotbarSlots = 4, -- beside the bag
+
+	-- The quests of the keeper by the gate, given one at a time and round again after the last.
+	quests = {
+		{ event = "catch", target = 3, coins = 100 },
+		{ event = "feed", target = 3, coins = 150 },
+		{ event = "catch", target = 8, coins = 300 },
+		{ event = "duelWin", target = 1, coins = 250 },
+		{ event = "catchRare", target = 1, coins = 500 },
+		{ event = "catch", target = 15, coins = 600 },
+	},
 	walking = { normalSpeed = 16, sneakSpeed = 7 },
+	-- The old forest beyond edgeZ, where animals bite. Walking (16) outruns all of them, sneaking none.
+	jungle = {
+		edgeZ = -250,
+		farZ = -470,
+		halfWidth = 320,
+		leash = 70, -- an animal gives up this far from its home
+		biteSeconds = 2,
+		-- each band lives between nearZ and farZ: one in front, many at the back
+		predators = {
+			{
+				model = "snake",
+				count = 1,
+				nearZ = -250,
+				farZ = -320,
+				wanderSpeed = 2,
+				chaseSpeed = 9,
+				noticeDistance = 14,
+				biteDistance = 5,
+				damage = 20,
+			},
+			{
+				model = "boar",
+				count = 1,
+				nearZ = -320,
+				farZ = -390,
+				wanderSpeed = 4,
+				chaseSpeed = 13,
+				noticeDistance = 25,
+				biteDistance = 5,
+				damage = 25,
+			},
+			{
+				model = "snake",
+				count = 2,
+				nearZ = -320,
+				farZ = -390,
+				wanderSpeed = 2,
+				chaseSpeed = 9,
+				noticeDistance = 14,
+				biteDistance = 5,
+				damage = 20,
+			},
+			{
+				model = "tiger",
+				count = 3,
+				nearZ = -390,
+				farZ = -470,
+				wanderSpeed = 4,
+				chaseSpeed = 14,
+				noticeDistance = 32,
+				biteDistance = 6,
+				damage = 35,
+			},
+			{
+				model = "boar",
+				count = 3,
+				nearZ = -390,
+				farZ = -470,
+				wanderSpeed = 4,
+				chaseSpeed = 13,
+				noticeDistance = 25,
+				biteDistance = 5,
+				damage = 25,
+			},
+			{
+				model = "snake",
+				count = 3,
+				nearZ = -390,
+				farZ = -470,
+				wanderSpeed = 2,
+				chaseSpeed = 9,
+				noticeDistance = 14,
+				biteDistance = 5,
+				damage = 20,
+			},
+		},
+	},
 	alert = {
 		noticeDistance = 30,
 		calmSpeed = 9, -- up to this speed a beetle does not mind
 		speedForFullRate = 7, -- this much above calmSpeed fills the bar at the full rate
 		maxSpeedRate = 1, -- per second
-		nearDistance = 4,
-		nearRate = 0.5, -- per second
+		nearDistance = 5,
+		nearRate = 10, -- per second: coming this close sends it off at once
 		calmingRate = 0.15, -- per second
 	},
 	swinging = {
-		startDistance = 10, -- the timing bar starts
-		stopDistance = 12, -- and stops
-		sweepSeconds = 1.5, -- from one end of the bar to the other
-		hitZoneCenter = 0.65,
-		maxLagSeconds = 0.2,
-		edgeSeconds = 0.05, -- accepted before and after the drawn hit zone
+		startDistance = 10, -- the net can be swung
+		stopDistance = 12, -- and no longer
+		alertPenalty = 0.6, -- share of the chance a fully alert beetle takes away
+		maxChance = 0.95,
 		alertPerMiss = 0.25,
-		maxMisses = 3,
+		maxMisses = 1, -- one miss and it flies off
 	},
 })

@@ -26,6 +26,9 @@ local CHARACTER_WAIT_SECONDS = 10
 local RECHECK_SECONDS = 30 -- opening the shop asks about missing passes again, not more often
 
 local NET_NAME = "HandNet"
+local HOOP_SIDES = 12
+local NET_MESH_COLOR = Color3.fromRGB(240, 240, 232)
+local NET_GRIP_COLOR = Color3.fromRGB(70, 45, 30)
 local PLAIN_NET_COLOR = Color3.fromRGB(150, 111, 70)
 local NET_COLORS: { [string]: Color3 } = {
 	goldNet = Color3.fromRGB(245, 190, 40),
@@ -301,20 +304,49 @@ Shop.handlers = { ["shop.status"] = status, ["shop.buy"] = buy } :: { [string]: 
 
 -- The net in the hand. A skin changes its colour and nothing else (BR5.2).
 
-local function addNetPart(net: Model, hand: BasePart, size: Vector3, offset: CFrame, transparency: number)
+local function addNetPart(net: Model, hand: BasePart, size: Vector3, offset: CFrame): Part
 	local part = Instance.new("Part")
 	part.Size = size
 	part.CFrame = hand.CFrame * offset
-	part.Transparency = transparency
+	part.Material = Enum.Material.SmoothPlastic
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
+	part.CastShadow = false
 	part.Massless = true
 	part.Parent = net
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = hand
 	weld.Part1 = part
 	weld.Parent = part
+	return part
+end
+
+-- A thin stick between two points given in the hand's space.
+local function addRod(net: Model, hand: BasePart, from: Vector3, to: Vector3, width: number): Part
+	local offset = CFrame.lookAt((from + to) / 2, to)
+	return addNetPart(net, hand, Vector3.new(width, width, (to - from).Magnitude), offset)
+end
+
+-- A handle, a round hoop and a net bag that hangs behind it. The hoop and the handle take the skin's colour.
+local function buildNet(hand: BasePart): Model
+	local model = Instance.new("Model")
+	model.Name = NET_NAME
+	addRod(model, hand, Vector3.new(0, 0, 0.5), Vector3.new(0, 0, -2.6), 0.18).Name = "Handle"
+	addRod(model, hand, Vector3.new(0, 0, 0.6), Vector3.new(0, 0, -0.3), 0.28).Name = "Grip"
+	local center = Vector3.new(0, 0, -3.5)
+	local tip = center + Vector3.new(0, -1.5, 0)
+	local function around(index: number, radius: number, drop: number): Vector3
+		local angle = index / HOOP_SIDES * math.pi * 2
+		return center + Vector3.new(math.sin(angle) * radius, -drop, math.cos(angle) * radius)
+	end
+	for index = 1, HOOP_SIDES do
+		addRod(model, hand, around(index - 1, 0.9, 0), around(index, 0.9, 0), 0.14).Name = "Hoop"
+		addRod(model, hand, around(index, 0.9, 0), around(index, 0.55, 0.9), 0.04).Name = "Mesh"
+		addRod(model, hand, around(index, 0.55, 0.9), tip, 0.04).Name = "Mesh"
+		addRod(model, hand, around(index - 1, 0.55, 0.9), around(index, 0.55, 0.9), 0.04).Name = "Mesh"
+	end
+	return model
 end
 
 local function showNet(player: Player)
@@ -329,17 +361,17 @@ local function showNet(player: Player)
 		if not hand or not hand:IsA("BasePart") then
 			return
 		end
-		local model = Instance.new("Model")
-		model.Name = NET_NAME
-		addNetPart(model, hand, Vector3.new(0.2, 0.2, 3), CFrame.new(0, 0, -1.4), 0) -- the handle
-		addNetPart(model, hand, Vector3.new(1.4, 0.15, 1.4), CFrame.new(0, 0, -3.4), 0.3) -- the hoop
+		local model = buildNet(hand)
 		model.Parent = character
 		net = model
 	end
 	local color = NET_COLORS[profile.activeRacketSkin or ""] or PLAIN_NET_COLOR
 	for _, part in (net :: Model):GetChildren() do
 		if part:IsA("BasePart") then
-			part.Color = color
+			part.Color = if part.Name == "Mesh"
+				then NET_MESH_COLOR
+				elseif part.Name == "Grip" then NET_GRIP_COLOR
+				else color
 		end
 	end
 end

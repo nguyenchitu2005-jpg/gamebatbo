@@ -1,5 +1,5 @@
 --!strict
--- Catching: shows the player's own wild beetles, the alert and timing bars (M2) and the catch (M3).
+-- Catching: shows the player's own wild beetles, the alert bar and the swing button (M2) and the catch (M3).
 -- Draws what the server says and sends swings. It never decides whether a swing hits.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -9,8 +9,6 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
-local Hints = require("./Hints")
-local HomeWorld = require("./HomeWorld")
 local Interface = require("./Interface")
 local Network = require("./Network")
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
@@ -18,6 +16,7 @@ local Screen = require("./Screen")
 local Sounds = require("./Sounds")
 local Spawn = require(ReplicatedStorage.Shared.Spawn)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local SwingAnimation = require("./SwingAnimation")
 local Theme = require("./Theme")
 
 type Wild = {
@@ -26,18 +25,15 @@ type Wild = {
 	position: Vector3,
 	model: Model?,
 	alertLevel: number,
-	startedAt: number?, -- when the timing bar started, in synchronised time
+	canSwing: boolean, -- the server says the net reaches
 	isInReach: boolean,
-	isDismissed: boolean, -- [Leave] was pressed; until the player is out of range
 	isCaught: boolean,
 }
 
 local DISPLAY_ORDER = 5 -- above the HUD, below panels
 local HUD_ROW_HEIGHT = 60
 local MESSAGE_SECONDS = 2
-local MARKER_STOP_SECONDS = 5 -- how long the marker waits for an answer
-local ALERT_SMOOTHING = 10
-local ALERT_WARNING_PERCENT = 70
+local FLY_SECONDS = 1.2
 
 local SWING_ACTION = "Swing"
 local SWING_KEYS = { Enum.KeyCode.Space, Enum.KeyCode.ButtonR2 }
@@ -48,8 +44,6 @@ local JUMP_BUTTON_TOP_SMALL = 136 -- screens up to 500 high or wide
 local JUMP_BUTTON_TOP_LARGE = 232
 
 local FLED_MESSAGES: { [string]: string } = {
-	fast = "catch.fledFast",
-	near = "catch.fledNear",
 	misses = "catch.fledMiss",
 }
 
@@ -59,8 +53,6 @@ local swinging = BeetleData.swinging
 local wilds: { [string]: Wild } = {}
 local target: Wild? = nil -- the beetle M2 shows
 local swungAt: Wild? = nil -- the beetle of the swing that waits for its answer
-local stoppedAt = 0 -- when that swing was made
-local shownAlert = 0
 
 local CatchUI = {}
 
@@ -81,19 +73,6 @@ local function addPadding(parent: GuiObject)
 	padding.Parent = parent
 end
 
-local function newCard(name: string, parent: Instance): Frame
-	local card = Instance.new("Frame")
-	card.Name = name
-	card.BackgroundColor3 = Theme.colors.paper
-	card.Visible = false
-	card.Parent = parent
-	addPadding(card)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, Theme.corner)
-	corner.Parent = card
-	return card
-end
-
 local column = Instance.new("Frame")
 column.Name = "Column"
 column.AnchorPoint = Vector2.new(0.5, 0)
@@ -111,16 +90,6 @@ columnList.SortOrder = Enum.SortOrder.LayoutOrder
 columnList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 columnList.Parent = column
 
-local infoCard = newCard("Info", column)
-infoCard.LayoutOrder = 1
-infoCard.Size = UDim2.new(1, 0, 0, Theme.minTouch + Theme.bodySize + 4 * Theme.gapSmall)
-local tagSlot = Instance.new("Frame")
-tagSlot.Name = "Tag"
-tagSlot.AutomaticSize = Enum.AutomaticSize.XY
-tagSlot.BackgroundTransparency = 1
-tagSlot.Parent = infoCard
-
--- What just happened, for two seconds.
 local message = Interface.label("")
 message.Name = "Message"
 message.LayoutOrder = 2
@@ -132,61 +101,6 @@ message.Visible = false
 message.Parent = column
 addPadding(message)
 
-local timingCard = newCard("Timing", screen)
-timingCard.AnchorPoint = Vector2.new(0.5, 1)
-timingCard.Position = UDim2.new(0.5, 0, 1, -HUD_ROW_HEIGHT)
-timingCard.Size = UDim2.new(0.4, 0, 0, 80)
-local timingLabel = Interface.label("")
-timingLabel.Parent = timingCard
-local track = Instance.new("Frame")
-track.Name = "Track"
-track.AnchorPoint = Vector2.new(0, 1)
-track.Position = UDim2.fromScale(0, 1)
-track.Size = UDim2.new(1, 0, 0, 32)
-track.BackgroundColor3 = Theme.colors.track
-track.BorderSizePixel = 0
-track.Parent = timingCard
-
-local function buildStripes(): UIGradient
-	local points, isDark = {}, false
-	for index = 0, 8 do
-		local color = if isDark then Theme.colors.ink else Theme.colors.hitZone
-		table.insert(points, ColorSequenceKeypoint.new(index / 9 + (if index > 0 then 0.001 else 0), color))
-		table.insert(points, ColorSequenceKeypoint.new((index + 1) / 9, color))
-		isDark = not isDark
-	end
-	local stripes = Instance.new("UIGradient")
-	stripes.Color = ColorSequence.new(points)
-	stripes.Rotation = 45
-	return stripes
-end
-
--- Outlined and striped, so it does not depend on its colour.
-local zone = Instance.new("Frame")
-zone.Name = "HitZone"
-zone.BackgroundColor3 = Theme.colors.white -- the stripes colour it
-zone.BorderSizePixel = 0
-zone.Parent = track
-buildStripes().Parent = zone
-local zoneOutline = Instance.new("UIStroke")
-zoneOutline.Color = Theme.colors.ink
-zoneOutline.Thickness = 2
-zoneOutline.Parent = zone
-
-local marker = Instance.new("Frame")
-marker.Name = "Marker"
-marker.AnchorPoint = Vector2.new(0.5, 0.5)
-marker.Size = UDim2.new(0, 6, 1, Theme.gapSmall)
-marker.BackgroundColor3 = Theme.colors.danger
-marker.BorderSizePixel = 0
-marker.ZIndex = 2
-marker.Parent = track
-local markerOutline = Instance.new("UIStroke")
-markerOutline.Color = Theme.colors.white
-markerOutline.Thickness = 1
-markerOutline.Parent = marker
-
-local alertBar: Frame
 local swingButton: TextButton
 
 -- State
@@ -222,76 +136,12 @@ local function showMessage(key: string)
 	end)
 end
 
--- M3
-
-local refreshCaught: (() -> ())? = nil -- the bag may change a moment after the panel opens
-
-local function showCaught(speciesId: string)
-	if Screen.isDuelling() then
-		return -- the beetle is in the bag already
-	end
-	local species = BeetleData.species[speciesId]
-	Interface.openPanel("caught", function(body)
-		local list = Instance.new("UIListLayout")
-		list.Padding = UDim.new(0, Theme.gap)
-		list.SortOrder = Enum.SortOrder.LayoutOrder
-		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		list.VerticalAlignment = Enum.VerticalAlignment.Center
-		list.Parent = body
-
-		local function add(object: GuiObject, order: number)
-			object.LayoutOrder = order
-			object.Parent = body
-		end
-		add(Interface.label(Strings.text("catch.success"), true), 1)
-		add(Interface.label(`{Strings.text(species.nameKey)}, {Strings.text("beetle.level", { level = 1 })}`), 2)
-		add(Interface.rarityTag(species.tierId), 3)
-		local bagLabel = Interface.label("")
-		add(bagLabel, 4)
-		local row = Instance.new("Frame")
-		row.Name = "Buttons"
-		row.AutomaticSize = Enum.AutomaticSize.XY
-		row.BackgroundTransparency = 1
-		add(row, 5)
-		local rowList = Instance.new("UIListLayout")
-		rowList.FillDirection = Enum.FillDirection.Horizontal
-		rowList.Padding = UDim.new(0, Theme.gap)
-		rowList.SortOrder = Enum.SortOrder.LayoutOrder
-		rowList.Parent = row
-		local function newButton(order: number, textKey: string, style: "primary" | "normal", onPress: () -> ())
-			local button = Interface.button({ textKey = textKey, style = style, onPress = onPress })
-			button.LayoutOrder = order
-			button.Parent = row
-			return button
-		end
-		-- Two of each, one shown: a full bag makes [Go home] the main button (M3).
-		local nextButton = newButton(1, "catch.next", "primary", Interface.closePanel)
-		local fullButton = newButton(2, "bag.full", "normal", function() end)
-		fullButton.Interactable = false
-		local homeButton = newButton(3, "home.goTo", "normal", HomeWorld.goHome)
-		local mainHomeButton = newButton(4, "home.goTo", "primary", HomeWorld.goHome)
-
-		local function refresh()
-			local used, capacity = bagState()
-			local isFull = used >= capacity
-			bagLabel.Text =
-				Strings.text(if isFull then "catch.bagNowFull" else "catch.bag", { used = used, capacity = capacity })
-			nextButton.Visible = not isFull
-			homeButton.Visible = not isFull
-			fullButton.Visible = isFull
-			mainHomeButton.Visible = isFull
-		end
-		refreshCaught = refresh
-		refresh()
-	end)
-end
-
 -- Swinging
 
 -- Not under an open panel, or a click beside the bag would swing.
-local function isBarShown(): boolean
+local function canSwing(): boolean
 	return target ~= nil
-		and target.startedAt ~= nil
+		and target.canSwing
 		and target.isInReach
 		and not Interface.isPanelOpen()
 		and not Screen.isDuelling()
@@ -299,17 +149,17 @@ end
 
 local function swing()
 	local wild = target
-	if not wild or not isBarShown() or swungAt or isBagFull() then
+	if not wild or not canSwing() or swungAt or isBagFull() then
 		return
 	end
 	swungAt = wild
-	stoppedAt = workspace:GetServerTimeNow()
+	SwingAnimation.swing(wild.position)
+	task.wait(SwingAnimation.HIT_SECONDS)
 	local result = Network.request("catch.swing", { wildId = wild.wildId })
 	swungAt = nil
 
 	if wild.isCaught or (result and result.ok and result.value.hit) then
 		Sounds.play("caught")
-		showCaught(wild.speciesId)
 	elseif not result then
 		showMessage("request.noReply")
 	elseif not result.ok then
@@ -348,7 +198,7 @@ end
 
 local areKeysTaken = false
 
--- While the timing bar shows, the swing keys swing and do nothing else, so Space does not jump.
+-- While a beetle is in reach, the swing keys swing and do nothing else, so Space does not jump.
 local function takeKeys(isTaken: boolean)
 	if isTaken == areKeysTaken then
 		return
@@ -370,19 +220,6 @@ end
 
 -- Drawing
 
-local function setTarget(wild: Wild?)
-	if wild == target then
-		return
-	end
-	target = wild
-	infoCard.Visible = wild ~= nil
-	tagSlot:ClearAllChildren()
-	if wild then
-		shownAlert = wild.alertLevel
-		Interface.rarityTag(tierOf(wild)).Parent = tagSlot
-	end
-end
-
 -- The nearest beetle in range that was not dismissed. A swing keeps its beetle until the answer.
 local function findTarget(position: Vector3?): Wild?
 	local nearest: Wild? = nil
@@ -394,9 +231,7 @@ local function findTarget(position: Vector3?): Wild?
 		elseif distance > swinging.stopDistance then
 			wild.isInReach = false
 		end
-		if distance > noticeDistance then
-			wild.isDismissed = false
-		elseif not wild.isDismissed and distance <= nearestDistance then
+		if distance <= nearestDistance then
 			nearest, nearestDistance = wild, distance
 		end
 	end
@@ -406,52 +241,32 @@ local function findTarget(position: Vector3?): Wild?
 	return nearest
 end
 
-local function drawTimingBar(wild: Wild, startedAt: number)
+local function drawSwingButton(wild: Wild)
 	local profile = Interface.profile()
-	local left, right =
-		Spawn.hitZone(tierOf(wild), if profile then profile.activeRacket else BeetleData.startingRacketId)
-	zone.Position = UDim2.fromScale(left, 0)
-	zone.Size = UDim2.fromScale(right - left, 1)
-
-	local now = workspace:GetServerTimeNow()
-	local isStopped = swungAt ~= nil and now - stoppedAt < MARKER_STOP_SECONDS
-	marker.Position = UDim2.fromScale(Spawn.barPosition(startedAt, if isStopped then stoppedAt else now), 0.5)
-
 	local used, capacity = bagState()
 	local isFull = used >= capacity
-	timingLabel.Text = Strings.text(if isFull then "bag.full" else "catch.timing")
+	local racketId = if profile then profile.activeRacket else BeetleData.startingRacketId
 	swingButton.Interactable = not isFull and swungAt == nil
 	swingButton.Text = if isFull
 		then Strings.text("hud.bagFull", { used = used, capacity = capacity })
-		else Strings.text(if swungAt then "button.loading" else "catch.swing")
+		elseif swungAt then Strings.text("button.loading")
+		else Strings.text("catch.chance", {
+			percent = math.round(Spawn.catchChance(tierOf(wild), racketId, wild.alertLevel) * 100),
+		})
 end
 
-local function draw(elapsed: number)
+local function draw()
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
-	setTarget(findTarget(if root then root.Position else nil))
+	target = findTarget(if root then root.Position else nil)
 	screen.Enabled = not Screen.isDuelling()
 
-	local isShown = isBarShown()
-	local forest = workspace:FindFirstChild("Forest")
-	local entrance = if forest then forest:FindFirstChild("Entrance") :: BasePart? else nil
-	local isNearForest = root ~= nil
-		and entrance ~= nil
-		and (root.Position - entrance.Position).Magnitude <= noticeDistance
-	if not Screen.isDuelling() and (target ~= nil or isNearForest) then
-		Hints.show("forest")
-	end
-	if isShown then
-		Hints.show("beetle")
-	end
-	timingCard.Visible = isShown
+	local isShown = canSwing()
 	swingButton.Visible = isShown
 	takeKeys(isShown)
 	if target then
-		shownAlert += (target.alertLevel - shownAlert) * math.min(1, elapsed * ALERT_SMOOTHING)
-		alertBar:SetAttribute("Value", shownAlert * 100)
 		if isShown then
-			drawTimingBar(target, target.startedAt :: number)
+			drawSwingButton(target)
 		end
 	end
 end
@@ -477,11 +292,24 @@ local function onAdded(payload: { wildId: string, speciesId: string, position: V
 		position = payload.position,
 		model = model,
 		alertLevel = 0,
-		startedAt = nil,
+		canSwing = false,
 		isInReach = false,
-		isDismissed = false,
 		isCaught = false,
 	}
+end
+
+-- Up and off, then gone.
+local function flyAway(model: Model)
+	task.spawn(function()
+		local start = model:GetPivot()
+		local passed = 0
+		while passed < FLY_SECONDS and model.Parent do
+			passed += RunService.PreRender:Wait()
+			local share = passed / FLY_SECONDS
+			model:PivotTo(start + Vector3.new(math.sin(share * 12) * 2, share * share * 25, share * 12))
+		end
+		model:Destroy()
+	end)
 end
 
 local function onRemoved(payload: { wildId: string, cause: string })
@@ -490,8 +318,13 @@ local function onRemoved(payload: { wildId: string, cause: string })
 		return
 	end
 	wilds[payload.wildId] = nil
-	if wild.model then
-		wild.model:Destroy()
+	local model = wild.model
+	if model then
+		if payload.cause == "caught" then
+			model:Destroy()
+		else
+			flyAway(model)
+		end
 	end
 	wild.isCaught = payload.cause == "caught"
 	local fledMessage = FLED_MESSAGES[payload.cause]
@@ -512,31 +345,6 @@ local function placeSwingButton()
 end
 
 function CatchUI.start()
-	alertBar = Interface.bar({
-		colorName = "alert",
-		textFor = function(value)
-			local percent = math.round(value)
-			local key = if percent >= ALERT_WARNING_PERCENT then "catch.alertHigh" else "catch.alert"
-			return Strings.text(key, { percent = percent })
-		end,
-	})
-	alertBar.AnchorPoint = Vector2.new(0, 1)
-	alertBar.Position = UDim2.fromScale(0, 1)
-	alertBar.Parent = infoCard
-
-	local leaveButton = Interface.button({
-		textKey = "catch.leave",
-		style = "normal",
-		onPress = function()
-			if target then
-				target.isDismissed = true
-			end
-		end,
-	})
-	leaveButton.AnchorPoint = Vector2.new(1, 0)
-	leaveButton.Position = UDim2.fromScale(1, 0)
-	leaveButton.Parent = infoCard
-
 	swingButton = Interface.button({ textKey = "catch.swing", style = "primary", onPress = swing })
 	swingButton.AnchorPoint = Vector2.new(1, 1)
 	swingButton.Visible = false
@@ -562,15 +370,10 @@ function CatchUI.start()
 			wild.alertLevel = payload.level
 		end
 	end)
-	Network.on("wild.bar", function(payload: { wildId: string, startedAt: number? })
+	Network.on("wild.ready", function(payload: { wildId: string, ready: boolean })
 		local wild = wilds[payload.wildId]
 		if wild then
-			wild.startedAt = payload.startedAt
-		end
-	end)
-	Interface.onProfile(function()
-		if refreshCaught then
-			refreshCaught()
+			wild.canSwing = payload.ready
 		end
 	end)
 	RunService.RenderStepped:Connect(draw)

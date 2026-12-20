@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Battle = require(ReplicatedStorage.Shared.Battle)
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
+local DuelTable = require("./DuelTable")
 local Gateway = require("./Gateway")
 local PlayerData = require("./PlayerData")
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
@@ -283,6 +284,7 @@ local function finish(match: Match)
 	match.isFinished = true
 	local duel = match.duel
 	matches[duel.duelId] = nil
+	DuelTable.clear(duel.duelId)
 	local isPaid = not duel.isCancelled and rewardsLeft(match.players[1], match.players[2]) > 0
 	for index, player in match.players do
 		PlayerData.showResult(player, duel.duelId)
@@ -311,6 +313,7 @@ local function step(match: Match)
 	if event == "turn" then
 		sendViews(match)
 	elseif event == "result" and sides then
+		DuelTable.strike(duel.duelId)
 		for index, player in match.players do
 			notify(player, "duel.turnResult", {
 				duelId = duel.duelId,
@@ -363,6 +366,17 @@ local function pickBeetle(player: Player, payload: { duelId: string, beetleId: s
 	if match.duel.phase == "fighting" then
 		for _, each in match.players do
 			PlayerData.beginFight(each, payload.duelId)
+		end
+		local species = {}
+		for side, each in match.players do
+			local mine = PlayerData.read(each)
+			local fighter = if mine then mine.beetles[match.beetles[side] :: string] else nil
+			if fighter then
+				species[side] = fighter.speciesId
+			end
+		end
+		if species[1] and species[2] then
+			DuelTable.show(payload.duelId, species)
 		end
 		sendViews(match)
 	else

@@ -18,7 +18,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local HOME_ORDER = 102
 local GO_HOME_ORDER = 103
 local CARDS_PER_ROW = 3
-local CARD_HEIGHT = 132
+local CARD_HEIGHT = 200
 
 local ShelfUI = {}
 

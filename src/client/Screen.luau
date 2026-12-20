@@ -59,7 +59,7 @@ function Screen.describe(beetle: Types.Beetle): string
 	local tier = if species then BeetleData.tiers[species.tierId] else nil
 	return Strings.text("beetle.describe", {
 		name = if species then Strings.text(species.nameKey) else beetle.speciesId,
-		tier = if tier then `{Strings.text(tier.nameKey)} {string.rep("★", tier.stars)}` else "?",
+		tier = if tier then Strings.text(tier.nameKey) else "?",
 		level = beetle.level,
 	})
 end

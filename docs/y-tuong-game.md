@@ -4,7 +4,7 @@ Vòng chơi: vào rừng bắt bọ → nuôi và trưng bày trong nhà → đ�
 
 **Đã chốt**
 - Đấu theo lượt, chọn chiêu.
-- Bắt bọ bằng cách rón rén và canh thời điểm.
+- Bắt bọ bằng cách rón rén rồi vung vợt.
 - Nhà nằm cùng bản đồ, cạnh rừng.
 - Mô hình bọ tạo bằng công cụ có sẵn trong Studio.
 - Bán Robux: thêm chỗ chứa, đồ trang trí, x2 kinh nghiệm, tăng may mắn.
@@ -14,14 +14,15 @@ Vòng chơi: vào rừng bắt bọ → nuôi và trưng bày trong nhà → đ�
 Các con số là giá trị khởi điểm, nằm chung trong một file dữ liệu để dễ chỉnh.
 
 ### Bắt bọ
-- 12 loài, 5 bậc hiếm (4/3/2/2/1 loài).
-- Đi nhanh hoặc lại quá gần làm bọ cảnh giác; đầy thanh cảnh giác thì bọ bay mất. Tới gần được thì bấm đúng lúc để vung vợt; bọ càng hiếm, vùng bấm trúng càng hẹp.
+- 20 loài, 5 bậc hiếm (6/5/4/3/2 loài).
+- NPC giữ rừng cạnh chỗ xuất hiện giao từng nhiệm vụ (bắt, cho ăn, thắng đấu), thưởng xu, hết vòng thì lặp lại.
+- Đi nhanh làm bọ cảnh giác, lại gần hơn 5 đơn vị là bọ bay ngay; đầy thanh cảnh giác thì bọ bay mất. Tới gần được thì bấm nút để vung vợt. Tỉ lệ trúng theo bậc (85/70/55/40/25%), tăng theo vợt, giảm tới 60% khi bọ cảnh giác; nút hiện đúng tỉ lệ. (Đổi ngày 2026-12-20, thay cho thanh canh giờ.)
 - **Mỗi người có bọ riêng, người khác không thấy và không giành được.** Lý do: "tăng may mắn" là của từng người. Nếu cả server chung bọ thì không thể hiện đúng tỉ lệ như Roblox yêu cầu.
 
 | Bậc | Thường | Khá | Hiếm | Cực hiếm | Huyền thoại |
 |---|---|---|---|---|---|
-| Tỉ lệ gốc | 60% | 25% | 10% | 4% | 1% |
-| Khi dùng may mắn (x2 trọng số từ Hiếm trở lên) | 52,17% | 21,74% | 17,39% | 6,96% | 1,74% |
+| Tỉ lệ gốc | 70% | 20% | 7% | 2,5% | 0,5% |
+| Khi dùng may mắn (x2 trọng số từ Hiếm trở lên) | 63,64% | 18,18% | 12,73% | 4,55% | 0,91% |
 
 ### Nhà và nuôi
 - 12 nhà, tối đa 12 người mỗi server. Vào game thì được cấp một nhà trống.

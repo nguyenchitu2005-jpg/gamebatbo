@@ -31,6 +31,21 @@ Theme.tierColors = {
 Theme.font = Enum.Font.BuilderSans
 Theme.boldFont = Enum.Font.BuilderSansBold
 
+Theme.wood = Color3.fromHex("#7A4A26")
+
+-- A picture above the words of these buttons, by text key.
+Theme.icons = {
+	["bag.open"] = "🎒",
+	["book.open"] = "📖",
+	["shop.hud"] = "🛒",
+	["home.goTo"] = "🏠",
+	["home.open"] = "🏡",
+	["sneak.off"] = "🤫",
+	["hand.putAway"] = "✋",
+	["duel.menu"] = "⚔️",
+	["hud.menu"] = "📋",
+} :: { [string]: string }
+
 Theme.titleSize = 28
 Theme.bodySize = 18
 

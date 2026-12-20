@@ -1,5 +1,5 @@
 --!strict
--- The rules of catching: which beetle appears, how alert it gets, and whether a swing hits.
+-- The rules of catching: which beetle appears, how alert it gets, and how likely a swing is to hit.
 -- Time and random numbers are passed in, so every result can be tested.
 
 local BeetleData = require("./BeetleData")
@@ -52,10 +52,24 @@ function Spawn.oddsTable(hasLuck: boolean): { OddsRow }
 	return rows
 end
 
+-- How often a species comes against the others of its tier: the weather's favourites come more often.
+local function shareOf(speciesId: string, weather: string?): number
+	local favourites = if weather then BeetleData.weathers[weather] else nil
+	return if favourites and table.find(favourites, speciesId) then BeetleData.weatherBoost else 1
+end
+
+local function tierShares(ids: { string }, weather: string?): number
+	local total = 0
+	for _, id in ids do
+		total += shareOf(id, weather)
+	end
+	return total
+end
+
 -- The odds of every species for the honey table, from common up (BR4.4 of U5). Each has 4 decimals, as
 -- Roblox's rules for paid random items ask, and the column adds to exactly 100: the parts lost by rounding
 -- down go to the largest remainders.
-function Spawn.speciesOdds(hasLuck: boolean): { SpeciesOddsRow }
+function Spawn.speciesOdds(hasLuck: boolean, weather: string?): { SpeciesOddsRow }
 	local weights = Spawn.weights(hasLuck)
 	local total = sum(weights)
 	local rows: { SpeciesOddsRow } = {}
@@ -65,7 +79,7 @@ function Spawn.speciesOdds(hasLuck: boolean): { SpeciesOddsRow }
 	for _, tierId in BeetleData.tierOrder do
 		local ids = speciesByTier[tierId]
 		for _, id in ids do
-			local exact = weights[tierId] * ODDS_UNITS / (total * #ids)
+			local exact = weights[tierId] * shareOf(id, weather) * ODDS_UNITS / (total * tierShares(ids, weather))
 			local units = math.floor(exact)
 			left -= units
 			table.insert(rows, { speciesId = id, tierId = tierId, percent = units })
@@ -89,7 +103,7 @@ function Spawn.speciesOdds(hasLuck: boolean): { SpeciesOddsRow }
 end
 
 -- `random` returns a number from 0 up to 1, without 1.
-function Spawn.rollSpecies(hasLuck: boolean, random: () -> number): string
+function Spawn.rollSpecies(hasLuck: boolean, random: () -> number, weather: string?): string
 	local weights = Spawn.weights(hasLuck)
 	local left = random() * sum(weights)
 	local rolledTierId = BeetleData.tierOrder[1]
@@ -103,7 +117,20 @@ function Spawn.rollSpecies(hasLuck: boolean, random: () -> number): string
 		end
 	end
 	local ids = speciesByTier[rolledTierId]
-	return ids[math.floor(random() * #ids) + 1]
+	local pick = random() * tierShares(ids, weather)
+	for _, id in ids do
+		pick -= shareOf(id, weather)
+		if pick < 0 then
+			return id
+		end
+	end
+	return ids[#ids]
+end
+
+-- Kilograms with two decimals.
+function Spawn.rollWeight(tierId: string, random: () -> number): number
+	local range = BeetleData.weights[tierId]
+	return math.floor((range[1] + (range[2] - range[1]) * random()) * 100 + 0.5) / 100
 end
 
 -- The alert level after `seconds` at this speed and distance (BR2.1 to BR2.3).
@@ -121,27 +148,12 @@ function Spawn.nextAlert(level: number, speed: number, distance: number, seconds
 	return math.clamp(level + rate * seconds, 0, 1)
 end
 
--- Where the marker is, from 0 at the left end to 1 at the right end.
-function Spawn.barPosition(startedAt: number, at: number): number
-	local sweeps = (at - startedAt) / swinging.sweepSeconds % 2
-	return if sweeps <= 1 then sweeps else 2 - sweeps
-end
-
--- The left and right edge of the zone as it is drawn. A racket from a newer version adds nothing.
-function Spawn.hitZone(tierId: string, racketId: string): (number, number)
+-- The chance that one swing catches: rarer is harder, a better net and a calmer beetle make it easier.
+-- A net from a newer version adds nothing.
+function Spawn.catchChance(tierId: string, racketId: string, alertLevel: number): number
 	local racket = BeetleData.rackets[racketId]
-	local width = BeetleData.tiers[tierId].hitZoneWidth * (1 + (if racket then racket.hitZoneBonus else 0))
-	return swinging.hitZoneCenter - width / 2, swinging.hitZoneCenter + width / 2
-end
-
--- Judges a swing at the moment the player pressed, as the server best knows it (BR3.4). `ping` is the
--- round trip in seconds, which is what Player:GetNetworkPing returns; a request takes half of it.
-function Spawn.isHit(startedAt: number, receivedAt: number, ping: number, tierId: string, racketId: string): boolean
-	local lag = math.min(ping / 2, swinging.maxLagSeconds)
-	local position = Spawn.barPosition(startedAt, math.max(startedAt, receivedAt - lag))
-	local left, right = Spawn.hitZone(tierId, racketId)
-	local margin = swinging.edgeSeconds / swinging.sweepSeconds
-	return position >= left - margin and position <= right + margin
+	local chance = BeetleData.tiers[tierId].catchChance * (1 + (if racket then racket.catchBonus else 0))
+	return math.min(chance * (1 - swinging.alertPenalty * math.clamp(alertLevel, 0, 1)), swinging.maxChance)
 end
 
 return Spawn

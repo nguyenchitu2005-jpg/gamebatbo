@@ -142,7 +142,7 @@ addList(topRow, Enum.FillDirection.Horizontal, Theme.gapSmall)
 -- In the middle, so it never covers Roblox's thumbstick (left) or jump button (right).
 local bottomRow = newSlot("BottomRow", 0, hudScreen)
 bottomRow.AnchorPoint = Vector2.new(0.5, 1)
-bottomRow.Position = UDim2.new(0.5, 0, 1, -Theme.gapSmall)
+bottomRow.Position = UDim2.new(0.5, 0, 1, -(Theme.gapSmall + 80)) -- above the hotbar
 addList(bottomRow, Enum.FillDirection.Horizontal, Theme.gapSmall)
 
 local menuColumn = newSlot("Menu", 0, hudScreen)
@@ -193,20 +193,39 @@ function Interface.button(options: ButtonOptions): TextButton
 	button.Text = Strings.text(options.textKey)
 	addCorner(button)
 	addPadding(button, Theme.gapSmall)
+	local shine = Instance.new("UIGradient")
+	shine.Rotation = 90
+	shine.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 204, 188))
+	shine.Parent = button
+	local icon = Theme.icons[options.textKey]
+	if icon then
+		-- In the room the top padding makes, so a new text on the button leaves it alone.
+		local padding = button:FindFirstChildOfClass("UIPadding") :: UIPadding
+		padding.PaddingTop = UDim.new(0, 28)
+		local picture = Instance.new("TextLabel")
+		picture.Name = "Icon"
+		picture.AnchorPoint = Vector2.new(0.5, 1)
+		picture.Position = UDim2.fromScale(0.5, 0)
+		picture.Size = UDim2.fromOffset(28, 26)
+		picture.BackgroundTransparency = 1
+		picture.TextScaled = true
+		picture.Text = icon
+		picture.Parent = button
+	end
 
 	local scale = Instance.new("UIScale")
 	scale.Parent = button
 	local outline = Instance.new("UIStroke")
 	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	outline.Color = Theme.colors.ink
-	outline.Thickness = 1
+	outline.Color = Theme.wood
+	outline.Thickness = 2
 	outline.Parent = button
 
 	local function setPressed(isPressed: boolean)
 		scale.Scale = if isPressed then 0.96 else 1
 	end
 	local function setHighlighted(isHighlighted: boolean)
-		outline.Thickness = if isHighlighted then 3 else 1
+		outline.Thickness = if isHighlighted then 4 else 2
 	end
 	local function showEnabled()
 		button.BackgroundColor3 = if button.Interactable then colors.background else Theme.colors.track
@@ -307,7 +326,7 @@ end
 
 -- Beetles
 
-local function newRarityTag(tierId: string, separator: string): Frame
+local function newRarityTag(tierId: string): Frame
 	local tier, colors = BeetleData.tiers[tierId], Theme.tierColors[tierId]
 	local tag = Instance.new("Frame")
 	tag.Name = "RarityTag"
@@ -315,7 +334,7 @@ local function newRarityTag(tierId: string, separator: string): Frame
 	tag.BackgroundColor3 = colors.background
 	addCorner(tag)
 	addPadding(tag, Theme.gapSmall / 2)
-	local label = Interface.label(`{Strings.text(tier.nameKey)}{separator}{string.rep("★", tier.stars)}`)
+	local label = Interface.label(Strings.text(tier.nameKey))
 	label.AutomaticSize = Enum.AutomaticSize.XY
 	label.Size = UDim2.fromOffset(0, 0)
 	label.TextWrapped = false
@@ -324,9 +343,37 @@ local function newRarityTag(tierId: string, separator: string): Frame
 	return tag
 end
 
--- The colour, name and stars of a tier, always together.
+-- The colour and name of a tier, always together.
 function Interface.rarityTag(tierId: string): Frame
-	return newRarityTag(tierId, " ")
+	return newRarityTag(tierId)
+end
+
+-- The beetle itself, seen from above. It takes what height the card has left.
+function Interface.beetlePicture(modelName: string): ViewportFrame
+	local view = Instance.new("ViewportFrame")
+	view.Name = "Picture"
+	view.Size = UDim2.fromScale(1, 0)
+	view.BackgroundTransparency = 1
+	view.Ambient = Color3.fromRGB(190, 190, 190)
+	view.LightDirection = Vector3.new(-1, -1, -2)
+	local flex = Instance.new("UIFlexItem")
+	flex.FlexMode = Enum.UIFlexMode.Fill
+	flex.Parent = view
+	local models = ReplicatedStorage:FindFirstChild("BeetleModels")
+	local template = if models then models:FindFirstChild(modelName) else nil
+	if template and template:IsA("Model") then
+		local model = template:Clone()
+		model:RemoveTag("AnimatedBeetle")
+		model:PivotTo(CFrame.identity)
+		model.Parent = view
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 30
+		local _, size = model:GetBoundingBox()
+		camera.CFrame = CFrame.lookAt(Vector3.new(0, 0, math.max(size.X, size.Y) * 2), Vector3.zero)
+		camera.Parent = view
+		view.CurrentCamera = camera
+	end
+	return view
 end
 
 -- One beetle: name, tier, stars and level. With `onPress` the whole card can be pressed.
@@ -338,9 +385,15 @@ function Interface.beetleCard(beetleId: string, beetle: Types.Beetle, onPress: (
 	card.Size = UDim2.fromOffset(140, 132)
 	card.BackgroundColor3 = Theme.colors.white
 	addCorner(card)
+	local rarity = if species then Theme.tierColors[species.tierId].background else Theme.colors.inkSoft
 	local outline = Instance.new("UIStroke")
-	outline.Color = Theme.colors.inkSoft
+	outline.Color = rarity
+	outline.Thickness = 3
 	outline.Parent = card
+	local tint = Instance.new("UIGradient")
+	tint.Rotation = 90
+	tint.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1):Lerp(rarity, 0.25))
+	tint.Parent = card
 
 	local content = Instance.new("Frame")
 	content.Name = "Content"
@@ -356,12 +409,20 @@ function Interface.beetleCard(beetleId: string, beetle: Types.Beetle, onPress: (
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	name.Parent = content
 	if species then
-		-- On two lines, as the longest tier does not fit a card on a phone.
-		local tag = newRarityTag(species.tierId, "\n")
+		local tag = newRarityTag(species.tierId)
 		tag.LayoutOrder = 2
 		tag.Parent = content
 	end
-	local level = Interface.label(Strings.text("beetle.level", { level = beetle.level }))
+	if species then
+		local picture = Interface.beetlePicture(species.modelName)
+		picture.LayoutOrder = 0
+		picture.Parent = content
+	end
+	local weight = if beetle.weight
+		then ` · {Strings.text("beetle.weight", { kg = string.format("%.2f", beetle.weight) })}`
+		else ""
+	local heart = if beetle.favorite then " ♥" else ""
+	local level = Interface.label(Strings.text("beetle.level", { level = beetle.level }) .. weight .. heart)
 	level.LayoutOrder = 3
 	level.Parent = content
 
@@ -502,6 +563,14 @@ function Interface.openPanel(name: string, build: (body: Frame) -> (), returnTo:
 	frame.BackgroundColor3 = Theme.colors.paper
 	frame.Active = true
 	addCorner(frame)
+	local border = Instance.new("UIStroke")
+	border.Color = Theme.wood
+	border.Thickness = 6
+	border.Parent = frame
+	local paper = Instance.new("UIGradient")
+	paper.Rotation = 90
+	paper.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(236, 224, 198))
+	paper.Parent = frame
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(900, 600)
 	limit.Parent = frame

@@ -24,11 +24,17 @@ local function fullProfile(): any
 		rewardedDuels = { { duelId = "d1", opponentUserId = 2, rewardedAt = 200 } },
 		seenHints = { forest = true },
 		funnelSteps = { joined = true },
+		quest = { index = 1, progress = 0 },
+		hotbar = { "", "", "", "" },
+		journal = {},
 	}
 end
 
 -- Every ProfileRules function must be listed here or in NEVER_REJECTS, so a new one cannot skip the check.
 local REJECTIONS: { [string]: { { arguments: { any }, reason: string } } } = {
+	setFavorite = { { arguments = { "99", true }, reason = "notFound" } },
+	setSlot = { { arguments = { 1, "99" }, reason = "notFound" }, { arguments = { 9, "" }, reason = "badRequest" } },
+	claimQuest = { { arguments = {}, reason = "notFinished" } },
 	addCoins = {
 		{ arguments = { 0 }, reason = "badRequest" },
 		{ arguments = { -5 }, reason = "badRequest" },
@@ -73,7 +79,7 @@ local REJECTIONS: { [string]: { { arguments: { any }, reason: string } } } = {
 		{ arguments = { "7" }, reason = "shelfTaken" },
 	},
 	buyRacket = {
-		{ arguments = { "gold" }, reason = "notFound" },
+		{ arguments = { "platinum" }, reason = "notFound" },
 		{ arguments = { "wood" }, reason = "notFound" },
 		{ arguments = { "bamboo" }, reason = "alreadyOwned" },
 		{ arguments = { "iron" }, reason = "notEnoughCoins" },
@@ -117,6 +123,9 @@ local NEVER_REJECTS = {
 	newProfile = true,
 	upgrade = true,
 	toClient = true,
+	currentQuest = true,
+	sawSpecies = true,
+	autoSlot = true,
 	bagUsage = true,
 	shelfUsage = true,
 	earnShelfCoins = true,
@@ -377,6 +386,9 @@ return {
 			rewardedDuels = {},
 			seenHints = {},
 			funnelSteps = {},
+			quest = { index = 1, progress = 0 },
+			hotbar = { "", "", "", "" },
+			journal = {},
 		})
 	end,
 
@@ -418,6 +430,9 @@ return {
 
 	["BR2.3 the client copy has only the ClientProfile fields"] = function()
 		Check.equal(ProfileRules.toClient(fullProfile()), {
+			quest = { index = 1, progress = 0 },
+			hotbar = { "", "", "", "" },
+			journal = {},
 			coins = 250,
 			beetles = { ["7"] = { speciesId = "stag", level = 3, xp = 12, shelf = 2 } },
 			ownedRackets = { wood = true, bamboo = true },
@@ -469,6 +484,8 @@ return {
 		local expected = fullProfile()
 		expected.beetles.b8 = { speciesId = "hercules", level = 1, xp = 0 }
 		expected.nextBeetleNumber = 9
+		expected.quest = { index = 1, progress = 1 }
+		expected.journal = { hercules = 1 }
 		Check.equal(profile, expected)
 	end,
 
@@ -757,7 +774,7 @@ return {
 		Check.equal(profile.activeRacket, "wood")
 	end,
 
-	["BR6.5 AC3.7.7 every racket widens every tier, at most 115 percent, rarer still narrower"] = function()
+	["BR6.5 AC3.7.7 every racket catches at least as well as the plain one, rarer still harder"] = function()
 		local profile = homeProfile(0)
 		profile.coins = 10300
 		for _, racketId in { "wood", "bamboo", "iron", "silver" } do
@@ -765,14 +782,15 @@ return {
 				Check.equal(ProfileRules.buyRacket(profile, racketId), { ok = true }, racketId)
 			end
 			ProfileRules.useRacket(profile, racketId)
-			local previous = math.huge
+			local previous = 1
 			for _, tierId in BeetleData.tierOrder do
-				local left, right = Spawn.hitZone(tierId, profile.activeRacket)
-				local base = BeetleData.tiers[tierId].hitZoneWidth
-				assert(right - left >= base - 1e-9, `{tierId} with {racketId} must not be narrower`)
-				assert(right - left <= base * 1.15 + 1e-9, `{tierId} with {racketId} must stay within 115%`)
-				assert(right - left < previous, `{tierId} with {racketId} must be narrower than the tier before`)
-				previous = right - left
+				local chance = Spawn.catchChance(tierId, profile.activeRacket, 0)
+				assert(
+					chance >= BeetleData.tiers[tierId].catchChance - 1e-9,
+					`{tierId} with {racketId} must not be worse`
+				)
+				assert(chance < previous, `{tierId} with {racketId} must be harder than the tier before`)
+				previous = chance
 			end
 		end
 		Check.equal(profile.coins, 0)
@@ -824,7 +842,69 @@ return {
 		Check.equal(BeetleData.shelfCount, { base = 6, withPass = 12 })
 		assert(BeetleData.rackets[BeetleData.startingRacketId], "the starting racket must exist")
 		Check.throws(function()
-			(BeetleData.rackets :: any).wood.hitZoneBonus = 1
+			(BeetleData.rackets :: any).wood.catchBonus = 1
 		end, "changing a racket")
+	end,
+
+	["a quest counts its own event up to the target, pays once and moves on"] = function()
+		local profile = ProfileRules.newProfile()
+		Check.rejects(profile, "notFinished", function(target)
+			return ProfileRules.claimQuest(target)
+		end, "before any catch")
+		for _ = 1, 5 do
+			ProfileRules.addBeetle(profile, "ladybird")
+		end
+		Check.equal(profile.quest, { index = 1, progress = 3 })
+		Check.equal(ProfileRules.claimQuest(profile), { ok = true, value = 100 })
+		Check.equal(profile.coins, 100)
+		Check.equal(profile.quest, { index = 2, progress = 0 })
+		ProfileRules.addBeetle(profile, "ladybird")
+		Check.equal(profile.quest.progress, 0, "a catch does not feed")
+	end,
+
+	["the last quest is followed by the first"] = function()
+		local profile = ProfileRules.newProfile()
+		local last = #BeetleData.quests
+		profile.quest = { index = last, progress = BeetleData.quests[last].target }
+		ProfileRules.claimQuest(profile)
+		Check.equal(profile.quest, { index = 1, progress = 0 })
+	end,
+
+	["an item stands in one slot, and a fresh catch takes the first free one"] = function()
+		local profile = ProfileRules.newProfile()
+		ProfileRules.addBeetle(profile, "stag", 1.25)
+		Check.equal(profile.beetles.b1.weight, 1.25)
+		ProfileRules.setSlot(profile, 2, "wood")
+		ProfileRules.autoSlot(profile, "b1")
+		Check.equal(profile.hotbar, { "b1", "wood", "", "" })
+		ProfileRules.setSlot(profile, 3, "b1")
+		Check.equal(profile.hotbar, { "", "wood", "b1", "" })
+		profile.beetles.b1 = nil
+		ProfileRules.addBeetle(profile, "dung")
+		ProfileRules.autoSlot(profile, "b2")
+		ProfileRules.addBeetle(profile, "dung")
+		ProfileRules.autoSlot(profile, "b3")
+		Check.equal(profile.hotbar, { "b2", "wood", "b3", "" }, "the slot of a gone beetle is free again")
+	end,
+
+	["a favourite cannot be let go until it is unmarked"] = function()
+		local profile = ProfileRules.newProfile()
+		ProfileRules.addBeetle(profile, "stag")
+		ProfileRules.setFavorite(profile, "b1", true)
+		Check.rejects(profile, "favorite", function(target)
+			return ProfileRules.release(target, "b1")
+		end, "release")
+		ProfileRules.setFavorite(profile, "b1", false)
+		assert(ProfileRules.release(profile, "b1").ok, "unmarked beetle")
+	end,
+
+	["the journal remembers what was seen and counts what was caught"] = function()
+		local profile = ProfileRules.newProfile()
+		Check.equal(ProfileRules.sawSpecies(profile, "stag"), { ok = true, value = true })
+		Check.equal(profile.journal, { stag = 0 })
+		ProfileRules.addBeetle(profile, "stag")
+		ProfileRules.addBeetle(profile, "stag")
+		Check.equal(ProfileRules.sawSpecies(profile, "stag"), { ok = true, value = false })
+		Check.equal(profile.journal, { stag = 2 })
 	end,
 }

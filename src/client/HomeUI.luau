@@ -6,8 +6,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BeetleData = require(ReplicatedStorage.Shared.BeetleData)
 local FeedUI = require("./FeedUI")
-local ForestArrow = require("./ForestArrow")
-local HomeWorld = require("./HomeWorld")
 local Interface = require("./Interface")
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 local Progression = require(ReplicatedStorage.Shared.Progression)
@@ -18,9 +16,9 @@ local Types = require(ReplicatedStorage.Shared.Types)
 
 type Row = { beetleId: string, beetle: Types.Beetle, number: number, stars: number }
 
-local HUD_ORDER = 100
-local CARDS_PER_ROW = 4
-local CARD_HEIGHT = 132
+local CELL_HEIGHT = 104
+local CELLS_PER_ROW = 6
+local RACKETS = { "wood", "bamboo", "iron", "silver", "gold", "diamond" }
 
 local sortBy: "tier" | "level" = "tier"
 
@@ -51,62 +49,6 @@ local function sortedBag(profile: Types.ClientProfile): { Row }
 	return rows
 end
 
-local function showForestWay()
-	Interface.closePanel()
-	ForestArrow.show()
-end
-
-local function buildEmpty(parent: Instance): Frame
-	local empty = Instance.new("Frame")
-	empty.Name = "Empty"
-	empty.Size = UDim2.fromScale(1, 1)
-	empty.BackgroundTransparency = 1
-	empty.Parent = parent
-	local list = Screen.list(empty, Enum.FillDirection.Vertical, Theme.gap)
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.VerticalAlignment = Enum.VerticalAlignment.Center
-	local label = Interface.label(Strings.text("bag.empty"))
-	label.LayoutOrder = 1
-	label.Parent = empty
-	local button = Interface.button({ textKey = "bag.showForest", style = "primary", onPress = showForestWay })
-	button.LayoutOrder = 2
-	button.Parent = empty
-	return empty
-end
-
--- Which shelf a bag beetle goes on. A taken shelf swaps the two beetles (BR2.2).
-local function chooseShelf(beetleId: string)
-	Interface.openPanel("pickShelf", function(body)
-		Screen.title(body).Text = Strings.text("home.pickShelf")
-		local area = Screen.scroll(body, nil)
-		Screen.list(area, Enum.FillDirection.Vertical, Theme.gapSmall)
-		Screen.keepDrawn(body, function()
-			local profile = Interface.profile()
-			if not profile then
-				return
-			end
-			local onShelf: { [number]: Types.Beetle } = {}
-			for _, beetle in profile.beetles do
-				if beetle.shelf then
-					onShelf[beetle.shelf] = beetle
-				end
-			end
-			local _, shelfCount = ProfileRules.shelfUsage(profile)
-			Screen.clear(area)
-			for shelf = 1, shelfCount do
-				local there = onShelf[shelf]
-				local button = Screen.button(area, shelf, "bag.toShelf", function()
-					if Screen.send("shelf.place", { beetleId = beetleId, shelf = shelf }) then
-						Interface.closePanel()
-					end
-				end)
-				local what = if there then Screen.describe(there) else Strings.text("slot.empty")
-				button.Text = `{Strings.text("home.shelf", { shelf = shelf })}: {what}`
-			end
-		end)
-	end, "bag")
-end
-
 -- M6: asks first, with the beetle and the coins, and lets go only on yes (BR5.2).
 local function release(beetleId: string, beetle: Types.Beetle)
 	local isConfirmed = Interface.confirm({
@@ -123,6 +65,40 @@ local function release(beetleId: string, beetle: Types.Beetle)
 	if ok then
 		Interface.notify("release.done", { coins = value.coins })
 	end
+end
+
+-- One square of the bag: only the picture, with the weight and the heart of a beetle under and over it.
+local function newCell(order: number, isChosen: boolean, onPress: () -> ()): TextButton
+	local cell = Instance.new("TextButton")
+	cell.Name = `Item{order}`
+	cell.LayoutOrder = order
+	cell.Text = ""
+	cell.BackgroundColor3 = if isChosen then Theme.colors.highlight else Theme.colors.white
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, Theme.corner)
+	corner.Parent = cell
+	local edge = Instance.new("UIStroke")
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Color = Theme.wood
+	edge.Thickness = if isChosen then 4 else 2
+	edge.Parent = cell
+	cell.Activated:Connect(onPress)
+	return cell
+end
+
+local function caption(cell: Instance, text: string, atTop: boolean?): TextLabel
+	local label = Instance.new("TextLabel")
+	label.AnchorPoint = Vector2.new(0, if atTop then 0 else 1)
+	label.Position = UDim2.fromScale(0, if atTop then 0 else 1)
+	label.Size = UDim2.new(1, 0, 0, 18)
+	label.BackgroundTransparency = 1
+	label.Font = Theme.boldFont
+	label.TextSize = 13
+	label.TextColor3 = Theme.colors.ink
+	label.Text = text
+	label.ZIndex = 3
+	label.Parent = cell
+	return label
 end
 
 -- Opens M4. With `forShelf`, pressing a beetle puts it on that shelf and goes back to M7.
@@ -148,12 +124,6 @@ local function openBag(forShelf: number?)
 			end
 			return nil, nil
 		end
-		local toShelf = Screen.button(actions, 1, "bag.toShelf", function()
-			local _, beetleId = selected()
-			if beetleId then
-				chooseShelf(beetleId)
-			end
-		end)
 		local feed = Screen.button(actions, 2, "bag.feed", function()
 			local _, beetleId = selected()
 			if beetleId then
@@ -166,11 +136,38 @@ local function openBag(forShelf: number?)
 				release(beetleId, beetle)
 			end
 		end)
+		local favorite = Screen.button(actions, 5, "bag.favorite", function()
+			local beetle, beetleId = selected()
+			if beetle and beetleId then
+				Screen.send("beetle.favorite", { beetleId = beetleId, on = not beetle.favorite })
+			end
+		end)
+		local function slotOfSelected(): number?
+			local profile = Interface.profile()
+			return if profile and selectedId then table.find(profile.hotbar, selectedId) else nil
+		end
+		local toSlot = Screen.button(actions, 6, "bag.slot", function()
+			local profile = Interface.profile()
+			local item = selectedId
+			if not profile or not item then
+				return
+			end
+			local at = slotOfSelected()
+			if at then
+				Screen.send("hotbar.set", { slot = at, item = "" })
+				return
+			end
+			local free = table.find(profile.hotbar, "")
+			if free then
+				Screen.send("hotbar.set", { slot = free, item = item })
+			else
+				Interface.notify("bag.slotsFull")
+			end
+		end)
 		footer.Visible = forShelf == nil
 
 		local area = Screen.scroll(body, if forShelf then nil else footer)
-		Screen.grid(area, CARDS_PER_ROW, CARD_HEIGHT)
-		local empty = buildEmpty(body)
+		Screen.grid(area, CELLS_PER_ROW, CELL_HEIGHT)
 
 		local isPlacing = false -- a second tap while waiting would close the panel underneath too
 		local function press(beetleId: string)
@@ -185,9 +182,17 @@ local function openBag(forShelf: number?)
 					isPlacing = false
 				end
 			else
+				-- A press takes it in hand; the buttons below then act on it.
 				selectedId = beetleId
+				Screen.send("beetle.hold", { beetleId = beetleId })
 				Screen.redraw()
 			end
+		end
+		local function pressNet(racketId: string)
+			selectedId = racketId
+			Screen.send("beetle.hold", {})
+			Screen.send("racket.use", { itemId = racketId })
+			Screen.redraw()
 		end
 
 		Screen.keepDrawn(body, function()
@@ -205,32 +210,59 @@ local function openBag(forShelf: number?)
 				true
 			)
 			sortButton.Visible = used > 0
-			area.Visible = used > 0
-			empty.Visible = used == 0
 			Screen.clear(area)
-			for index, row in sortedBag(profile) do
-				local card = Interface.beetleCard(row.beetleId, row.beetle, function()
+			local order = 0
+			if not forShelf then
+				for _, racketId in RACKETS do
+					if profile.ownedRackets[racketId] then
+						order += 1
+						local cell = newCell(order, selectedId == racketId, function()
+							pressNet(racketId)
+						end)
+						local picture = caption(cell, "🥅", true)
+						picture.Size = UDim2.new(1, 0, 1, -18)
+						picture.TextSize = 44
+						caption(cell, Strings.text(BeetleData.rackets[racketId].nameKey))
+						cell.Parent = area
+					end
+				end
+			end
+			for _, row in sortedBag(profile) do
+				order += 1
+				local cell = newCell(order, selectedId == row.beetleId, function()
 					press(row.beetleId)
 				end)
-				card.LayoutOrder = index
-				card.Parent = area
-				if row.beetleId == selectedId then
-					Screen.markChosen(card)
+				local species = BeetleData.species[row.beetle.speciesId]
+				if species then
+					local view = Interface.beetlePicture(species.modelName)
+					view.Size = UDim2.new(1, 0, 1, -16)
+					view.Parent = cell
 				end
+				if row.beetle.weight then
+					caption(cell, Strings.text("beetle.weight", { kg = string.format("%.2f", row.beetle.weight) }))
+				end
+				if row.beetle.favorite then
+					caption(cell, "♥", true).TextColor3 = Color3.fromRGB(214, 40, 60)
+				end
+				cell.Parent = area
 			end
 
 			local beetle = selected()
 			selectedLabel.Text = if beetle
 				then Strings.text("bag.selected", { beetle = Screen.describe(beetle) })
 				else Strings.text("bag.chooseOne")
-			local isAtHome = HomeWorld.isAtMine()
-			Screen.setButton(
-				toShelf,
-				Strings.text(if beetle and not isAtHome then "home.goHomeToShelve" else "bag.toShelf"),
-				beetle ~= nil and isAtHome
-			)
 			Screen.setButton(feed, Strings.text("bag.feed"), beetle ~= nil)
 			Screen.setButton(letGo, Strings.text("bag.release"), beetle ~= nil)
+			Screen.setButton(
+				favorite,
+				Strings.text(if beetle and beetle.favorite then "bag.unfavorite" else "bag.favorite"),
+				beetle ~= nil
+			)
+			Screen.setButton(
+				toSlot,
+				Strings.text(if slotOfSelected() then "bag.unslot" else "bag.slot"),
+				selectedId ~= nil and (beetle ~= nil or profile.ownedRackets[selectedId] == true)
+			)
 		end)
 	end, if forShelf then "home" else nil)
 end
@@ -240,12 +272,9 @@ function HomeUI.pickForShelf(shelf: number)
 	openBag(shelf)
 end
 
-function HomeUI.start()
-	Interface.addHudItem("bagButton", HUD_ORDER, function(slot)
-		Screen.button(slot, 0, "bag.open", function()
-			openBag(nil)
-		end)
-	end)
+-- The bag, for the hotbar.
+function HomeUI.openBag()
+	openBag(nil)
 end
 
 return HomeUI

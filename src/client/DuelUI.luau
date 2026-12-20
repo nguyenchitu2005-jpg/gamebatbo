@@ -910,7 +910,23 @@ local function watchPlayer(player: Player)
 	end
 end
 
+-- The table by the gate opens the same list as the menu.
+local function watchTable()
+	local tableModel = workspace:WaitForChild("DuelTable", 15)
+	local top = if tableModel then tableModel:WaitForChild("Top", 15) else nil
+	if not top then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = Strings.text("duel.menu")
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Triggered:Connect(openInvites)
+	prompt.Parent = top
+end
+
 function DuelUI.start()
+	task.spawn(watchTable)
 	screen.Parent = localPlayer:WaitForChild("PlayerGui")
 	Interface.addMenuItem("duel", MENU_ORDER, function(slot)
 		Screen.button(slot, 0, "duel.menu", openInvites)
