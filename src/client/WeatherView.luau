@@ -81,7 +81,7 @@ function WeatherView.start()
 	local label: TextButton? = nil
 	Interface.addHudItem("weather", HUD_ORDER, function(slot)
 		label = Screen.button(slot, 0, "weather.sunny", function() end)
-	end)
+	end, "bottomRight")
 
 	local function apply()
 		local name = workspace:GetAttribute("Weather") :: string? or "sunny"

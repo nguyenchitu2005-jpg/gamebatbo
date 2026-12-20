@@ -34,7 +34,7 @@ Strings.setLanguage(Strings.languageOf(Players.LocalPlayer.LocaleId))
 LoadScreen.start()
 
 -- A number in the top row that follows the profile.
-local function addHudLabel(name: string, order: number, textOf: (profile: Types.ClientProfile) -> string)
+local function addHudLabel(name: string, order: number, textOf: (profile: Types.ClientProfile) -> string, compact: boolean?)
 	Interface.addHudItem(name, order, function(slot)
 		local label = Interface.label("")
 		label.AutomaticSize = Enum.AutomaticSize.XY
@@ -49,6 +49,9 @@ local function addHudLabel(name: string, order: number, textOf: (profile: Types.
 		padding.PaddingTop = UDim.new(0, Theme.gapSmall)
 		padding.PaddingBottom = UDim.new(0, Theme.gapSmall)
 		padding.Parent = label
+		if compact then
+			Interface.compactHud(label)
+		end
 		Interface.onProfile(function(profile)
 			label.Text = textOf(profile)
 		end)
@@ -57,11 +60,11 @@ end
 
 addHudLabel("coins", 1, function(profile)
 	return Strings.text("hud.coins", { coins = profile.coins })
-end)
+end, true)
 addHudLabel("bag", 2, function(profile)
 	local used, capacity = ProfileRules.bagUsage(profile)
 	return Strings.text(if used >= capacity then "hud.bagFull" else "hud.bag", { used = used, capacity = capacity })
-end)
+end, true)
 
 CatchUI.start()
 ShelfUI.start()

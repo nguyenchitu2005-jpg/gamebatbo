@@ -139,6 +139,12 @@ local topRow = newSlot("TopRow", 0, hudScreen)
 topRow.Position = UDim2.fromOffset(Theme.gapSmall, Theme.gapSmall)
 addList(topRow, Enum.FillDirection.Horizontal, Theme.gapSmall)
 
+-- Status controls that must stay out of the player's view of the world.
+local bottomRight = newSlot("BottomRight", 0, hudScreen)
+bottomRight.AnchorPoint = Vector2.new(1, 1)
+bottomRight.Position = UDim2.new(1, -Theme.gapSmall, 1, -Theme.gapSmall)
+addList(bottomRight, Enum.FillDirection.Vertical, Theme.gapSmall).HorizontalAlignment = Enum.HorizontalAlignment.Right
+
 -- In the middle, so it never covers Roblox's thumbstick (left) or jump button (right).
 local bottomRow = newSlot("BottomRow", 0, hudScreen)
 bottomRow.AnchorPoint = Vector2.new(0.5, 1)
@@ -446,8 +452,45 @@ function Interface.setHudVisible(visible: boolean)
 end
 
 -- Orders below 100 go to the top row (coins, bag), 100 and above to the bottom row (action buttons).
-function Interface.addHudItem(name: string, order: number, build: (slot: Frame) -> ())
-	build(newSlot(name, order, if order < BOTTOM_ROW_ORDER then topRow else bottomRow))
+function Interface.addHudItem(
+	name: string,
+	order: number,
+	build: (slot: Frame) -> (),
+	position: "topLeft" | "bottomRight"?
+)
+	local parent = if position == "bottomRight"
+		then bottomRight
+		elseif order < BOTTOM_ROW_ORDER then topRow
+		else bottomRow
+	build(newSlot(name, order, parent))
+end
+
+-- Compact, slightly see-through HUD controls leave more of the game visible.
+function Interface.compactHud(object: GuiObject)
+	object.BackgroundTransparency = 0.28
+	if object:IsA("TextLabel") or object:IsA("TextButton") then
+		object.TextSize = 15
+	end
+	local padding = object:FindFirstChildOfClass("UIPadding")
+	if padding then
+		padding.PaddingLeft = UDim.new(0, 5)
+		padding.PaddingRight = UDim.new(0, 5)
+		padding.PaddingTop = UDim.new(0, 5)
+		padding.PaddingBottom = UDim.new(0, 5)
+	end
+	local icon = object:FindFirstChild("Icon")
+	if icon and icon:IsA("TextLabel") then
+		icon.Size = UDim2.fromOffset(20, 19)
+		local iconPadding = object:FindFirstChildOfClass("UIPadding")
+		if iconPadding then
+			iconPadding.PaddingTop = UDim.new(0, 21)
+		end
+	end
+	local outline = object:FindFirstChildOfClass("UIStroke")
+	if outline then
+		outline.Transparency = 0.35
+		outline.Thickness = 1.5
+	end
 end
 
 local menuItems: Frame? = nil

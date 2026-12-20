@@ -295,9 +295,10 @@ end
 -- The shop button and the honey clock of M1. The HUD is hidden during a duel (BR6.2).
 function ShopUI.start()
 	Interface.addHudItem("shopButton", SHOP_HUD_ORDER, function(slot)
-		Screen.button(slot, 0, "shop.hud", function()
+		local button = Screen.button(slot, 0, "shop.hud", function()
 			ShopUI.openShop(nil)
 		end)
+		Interface.compactHud(button)
 	end)
 	Interface.addHudItem("luckClock", LUCK_HUD_ORDER, function(slot)
 		local clock = Screen.button(slot, 0, "luck.hud", function()
